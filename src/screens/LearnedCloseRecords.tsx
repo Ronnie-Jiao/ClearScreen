@@ -20,7 +20,12 @@ export function LearnedCloseRow({record, apps, onDelete, compact=false, last=fal
   const name = app?.name || record.appId || '未知应用';
   return <View style={[s.row, compact && s.compactRow, last && s.lastRow]}>
     {app ? <AppIcon source={app.icon} size={compact ? 36 : 40}/> : <View style={s.fallback}><Ionicons name="apps-outline" size={21} color={C.blue}/></View>}
-    <View style={s.nameBox}><Text style={s.name} numberOfLines={1}>{name}</Text><Text style={s.time}>{recordTime(record.timestamp)}{record.needsRelearn ? ' · 需重新学习' : ''}</Text></View>
+    <View style={s.nameBox}>
+      <Text style={s.name} numberOfLines={1}>{name}</Text>
+      {record.screenshotTitle ? <Text style={s.copy} numberOfLines={1}>{record.screenshotTitle}</Text> : null}
+      {record.screenshotSubtitle && !compact ? <Text style={s.copy} numberOfLines={1}>{record.screenshotSubtitle}</Text> : null}
+      <Text style={s.time}>{recordTime(record.timestamp)}{record.needsRelearn ? ' · 需重新学习' : ''}</Text>
+    </View>
     <Pressable accessibilityRole="button" accessibilityLabel={`删除${name}的自定义关闭记录`} onPress={() => onDelete(record)} style={s.deleteButton} hitSlop={5}>
       <Ionicons name="trash-outline" size={20} color={C.red}/>
     </Pressable>
@@ -33,16 +38,17 @@ export default function LearnedCloseRecords({records, apps, onBack, onDelete}: {
   return <Background><ScrollView contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
     <TopBar compact title="自定义关闭窗口" onBack={onBack}/>
     <Card compact style={s.card}>{records.length ? records.map(record =>
-      <LearnedCloseRow key={record.id} record={record} apps={apps} onDelete={onDelete} compact/>
+      <LearnedCloseRow key={record.id} record={record} apps={apps} onDelete={onDelete} compact={!record.screenshotTitle}/>
     ) : <Text style={s.empty}>暂无自定义关闭记录</Text>}</Card>
   </ScrollView></Background>;
 }
 
 const s = StyleSheet.create({
   page:{flexGrow:1,paddingHorizontal:18,paddingBottom:30},card:{paddingHorizontal:10},
-  row:{minHeight:60,flexDirection:'row',alignItems:'center',gap:9,borderBottomWidth:1,borderBottomColor:C.line},
+  row:{minHeight:60,paddingVertical:5,flexDirection:'row',alignItems:'center',gap:9,borderBottomWidth:1,borderBottomColor:C.line},
   compactRow:{minHeight:COMPACT_UI.rowHeight},lastRow:{borderBottomWidth:0},nameBox:{flex:1,minWidth:0},
   name:{fontSize:14,fontWeight:'800',color:C.text},time:{fontSize:12,color:C.text2,marginTop:2},
+  copy:{fontSize:13,color:C.text2,marginTop:2},
   fallback:{width:40,height:40,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:'#EAF4FF'},
   deleteButton:{width:44,height:44,alignItems:'center',justifyContent:'center'},
   empty:{paddingVertical:20,textAlign:'center',fontSize:COMPACT_UI.body,fontWeight:'700',color:C.text2},

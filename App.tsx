@@ -12,6 +12,7 @@ import AdsScreen from './src/screens/AdsScreen';
 import AppDetailScreen from './src/screens/AppDetailScreen';
 import RecordsScreen from './src/screens/RecordsScreen';
 import LearnedCloseRecords from './src/screens/LearnedCloseRecords';
+import ScreenshotAdLearningScreen from './src/screens/ScreenshotAdLearningScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SettingsDetailScreen, { type HelpDestination, type SettingsSection } from './src/screens/SettingsDetailScreen';
 import ServicePermissionsScreen from './src/screens/ServicePermissionsScreen';
@@ -24,7 +25,7 @@ import IOSSafariScreen from './src/screens/IOSSafariScreen';
 import { AppItem, LogItem, LearnedCloseRecord } from './src/data';
 import { BackendSnapshot, ClearScreenNative, pickAccessibilityPermissions, type BackendPermissions, type AdLearningState } from './src/native/ClearScreenNative';
 
-type Page='home'|'apps'|'appManagement'|'appDetail'|'records'|'recordDetail'|'learnedRecords'|'settings'|'servicePermissions'|'systemRecommend'|'appNotifications'|'marketingChannels'|'whitelist'|SettingsSection;
+type Page='home'|'apps'|'appManagement'|'appDetail'|'records'|'recordDetail'|'learnedRecords'|'screenshotAdRule'|'settings'|'servicePermissions'|'systemRecommend'|'appNotifications'|'marketingChannels'|'whitelist'|SettingsSection;
 type MainTab='home'|'apps'|'settings';
 type SettingsHandoff='accessibility'|'startup'|'background'|'battery'|null;
 type RecordsQuery={appId?:string;todayOnly?:boolean};
@@ -253,11 +254,12 @@ function AppContent(){
  const goRecords=(query:RecordsQuery={})=>{setRecordsQuery(query);go('records')};
  const openHelpDestination=(destination:HelpDestination)=>{
    if(destination==='home'){tab('home');return}
+   if(destination==='apps'){tab('apps');return}
    if(destination==='records'){goRecords();return}
    go(destination);
  };
  useEffect(()=>{
-   if(page!=='learnedRecords'&&page!=='appManagement')return;
+   if(page!=='learnedRecords'&&page!=='appManagement'&&page!=='screenshotAdRule')return;
    const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
      setHistory(history.slice(0,-1));setPage(history[history.length-1]||'home');return true;
    });
@@ -324,6 +326,22 @@ function AppContent(){
      }},
    ]);
  };
+ const saveScreenshotAdRule=async(appId:string,title:string,subtitle:string,control:string)=>{
+   if(learningBusy.current)throw new Error('请等待当前学习规则操作完成');
+   learningBusy.current=true;
+   learningRevision.current+=1;
+   try{setLearning(await ClearScreenNative.saveScreenshotAdRule(appId,title,subtitle));showAlert('学习完成',`已保存：\n${title}\n${subtitle}\n${control?`识别到关闭文字：${control}`:'未识别到关闭文字，将在广告出现时查找关闭按钮。'}`)}
+   finally{learningBusy.current=false}
+ };
+ const [screenshotCopy,setScreenshotCopy]=useState<{title:string;subtitle:string;control:string}|null>(null);
+ const screenshotPicking=useRef(false);
+ const startScreenshotLearning=async()=>{
+   if(screenshotPicking.current)return;
+   screenshotPicking.current=true;
+   try{const copy=await ClearScreenNative.pickAdScreenshot();if(copy){setScreenshotCopy(copy);go('screenshotAdRule')}}
+   catch(error){showAlert('无法读取截图',error instanceof Error?error.message:'请重新选择截图',undefined,{tone:'error'})}
+   finally{screenshotPicking.current=false}
+ };
  const enabledAppCount=apps.filter(app=>app.skip).length;
  const handleRetentionChange=async(days:number)=>{
    const revision=++retentionChangeRevision.current;
@@ -368,6 +386,7 @@ function AppContent(){
  }
  else if(page==='whitelist')overlay=<WhitelistScreen apps={apps} onChangeApps={updateApps} onBack={back}/>;
  else if(page==='learnedRecords')overlay=<LearnedCloseRecords records={learning.records} apps={apps} onBack={back} onDelete={deleteLearned}/>;
+ else if(page==='screenshotAdRule'&&screenshotCopy)overlay=<ScreenshotAdLearningScreen apps={apps} initialCopy={screenshotCopy} onBack={back} onSave={saveScreenshotAdRule}/>;
  else if(page==='servicePermissions')overlay=<ServicePermissionsScreen permissions={permissions} checking={permissionVerification==='checking'} verificationFailed={permissionVerification==='failed'} accessibilityChecking={accessibilityChecking} onBack={back} onRequestAccessibilityEnable={requestAccessibilityEnable} onStartup={()=>openPermission('startup')} onBackground={()=>openPermission('bg')} onBatteryOptimization={()=>openPermission('battery')}/>;
  else if(page==='appManagement')overlay=<AppsScreen apps={apps} onChangeApps={updateApps} onOpen={goApp} onBack={back}/>;
  else if(page==='systemRecommend')overlay=<SystemRecommendScreen manufacturer={permissions.deviceManufacturer} onBack={back} onOpenSystemPrivacy={()=>{void ClearScreenNative.openSystemAdPrivacySettings().catch(()=>showAlert('无法打开系统设置','请在手机系统设置中搜索“广告”或“个性化推荐”。',undefined,{tone:'error'}))}} onOpenServicePermissions={()=>go('servicePermissions')}/>;
@@ -377,7 +396,7 @@ function AppContent(){
  const homeScreen=Platform.OS==='ios'
    ? <IOSSafariScreen/>
    : <HomeScreen master={master} onAction={handleHomeAction} onTab={tab} onEnableAccessibility={requestAccessibilityEnable} onRecords={()=>goRecords()} onOpenRecord={openRecord} onOpenApp={goApp} apps={apps} logs={logs} permissions={permissions} enabledAppCount={enabledAppCount} onLearn={Platform.OS==='android'?()=>{void handleLearn().catch(error=>showAlert('操作失败',String(error)))}:undefined} learning={learning.active}/>;
- const appsScreen=<AdsScreen onTab={tab} onOpen={page=>go(page)} onOpenAppManagement={()=>go('appManagement')}/>;
+ const appsScreen=<AdsScreen onTab={tab} onOpen={page=>go(page)} onOpenAppManagement={()=>go('appManagement')} onScreenshotLearn={()=>void startScreenshotLearning()}/>;
  const settingsScreen=<SettingsScreen onTab={tab} onServicePermissions={()=>go('servicePermissions')} onOpenSection={go} onRestoreDefaults={Platform.OS==='android'?handleRestoreDefaults:undefined}/>;
  const recordsScreen=<RecordsScreen apps={apps} logs={logs} onBack={back} onOpenRecord={openRecord} filterAppId={recordsQuery.appId} todayOnly={recordsQuery.todayOnly}/>;
  return <ScreenInsetsContext.Provider value={sharedInsets}><StatusBar hidden={false} style="dark"/><View style={s.viewport}>

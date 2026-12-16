@@ -2,7 +2,7 @@
   "expo": {
     "name": "净屏",
     "slug": "clearscreen-high-fidelity-ui",
-    "version": "1.0.1",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/logo-icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "com.clearscreen.prototype",
-      "versionCode": 139,
+      "versionCode": 142,
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo-foreground.png",
         "backgroundColor": "#1890DC"

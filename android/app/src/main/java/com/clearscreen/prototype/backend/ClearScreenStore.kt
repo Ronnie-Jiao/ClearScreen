@@ -28,6 +28,8 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
   constructor(context: Context) : this(openPreferences(context))
 
   private val lock = Any()
+  private var cachedScreenshotRulesJson: String? = null
+  private var cachedScreenshotRules: Map<String, List<AdScreenshotRule>> = emptyMap()
 
   /**
    * SharedPreferences survives an in-place APK update as long as the package name and
@@ -69,6 +71,20 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
     runCatching { JSONArray(preferences.getString("learnedAdRules", "[]")) }.getOrElse { JSONArray() }
   }
 
+  internal fun getScreenshotAdRules(packageName: String): List<AdScreenshotRule> = synchronized(learnedRulesLock) {
+    val json = preferences.getString("learnedAdRules", "[]").orEmpty()
+    if (cachedScreenshotRulesJson != json) {
+      val rules = runCatching { JSONArray(json) }.getOrElse { JSONArray() }
+      cachedScreenshotRules = (0 until rules.length()).mapNotNull { index ->
+        val rule = rules.optJSONObject(index) ?: return@mapNotNull null
+        val screenshot = AdScreenshotRule.read(rule) ?: return@mapNotNull null
+        rule.optString("pkg") to screenshot
+      }.groupBy({ it.first }, { it.second })
+      cachedScreenshotRulesJson = json
+    }
+    cachedScreenshotRules[packageName].orEmpty()
+  }
+
   fun saveLearnedAdRule(rule: JSONObject): Boolean = synchronized(learnedRulesLock) {
     val rules = getLearnedAdRules()
     val retained = mutableListOf<JSONObject>()
@@ -77,6 +93,8 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
       val selector = rule.optJSONObject("selector")
       val oldSelector = old.optJSONObject("selector")
       val identityFields = when {
+        selector?.optInt("version") == AdScreenshotRule.VERSION && oldSelector?.optInt("version") == AdScreenshotRule.VERSION ->
+          listOf("version", "copyKey")
         selector?.optInt("version") == 5 && oldSelector?.optInt("version") == 5 ->
           listOf("version", "id", "kind", "label", "meaning", "anchorId", "anchorKind", "branch", "witness")
         selector?.optInt("version") == 4 && oldSelector?.optInt("version") == 4 ->

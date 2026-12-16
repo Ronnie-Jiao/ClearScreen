@@ -2,14 +2,18 @@ package com.clearscreen.prototype.backend
 
 /** Collapse noisy content events without delaying the already scheduled scan. */
 internal class AdEventCoalescer(private val minimumIntervalMs: Long = 350L) {
-  data class Event(val packageName: String, val windowChanged: Boolean)
+  data class Event(
+    val packageName: String,
+    val windowChanged: Boolean,
+    val visualChangeWindowId: Int? = null,
+  )
   private var pending: Event? = null
   private var lastScanAt = -minimumIntervalMs
 
-  fun offer(packageName: String, windowChanged: Boolean) {
-    val previous = pending
+  fun offer(packageName: String, windowChanged: Boolean, visualChangeWindowId: Int? = null) {
+    val previous = pending?.takeIf { it.packageName == packageName }
     pending = Event(packageName, windowChanged ||
-      (previous?.packageName == packageName && previous.windowChanged))
+      (previous?.windowChanged == true), visualChangeWindowId ?: previous?.visualChangeWindowId)
   }
 
   fun delay(now: Long, startup: Boolean = false): Long =

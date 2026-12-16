@@ -36,7 +36,7 @@ function AdEntryCard({title,icon,onPress}:{title:string;icon:ImageSourcePropType
  </Pressable>;
 }
 
-export default function AdsScreen({onTab,onOpen,onOpenAppManagement}:{onTab:(tab:MainTab)=>void;onOpen:(page:AdsDestination)=>void;onOpenAppManagement:()=>void}){
+export default function AdsScreen({onTab,onOpen,onOpenAppManagement,onScreenshotLearn}:{onTab:(tab:MainTab)=>void;onOpen:(page:AdsDestination)=>void;onOpenAppManagement:()=>void;onScreenshotLearn:()=>void}){
  const {inset:navInset}=useBottomNavMetrics();
  const entries:{title:string;icon:ImageSourcePropType;onPress:()=>void}[]=[
   {title:'排除应用',icon:ADS_APP_MANAGEMENT,onPress:onOpenAppManagement},
@@ -44,6 +44,7 @@ export default function AdsScreen({onTab,onOpen,onOpenAppManagement}:{onTab:(tab
   {title:'应用通知管理',icon:ADS_APP_NOTIFICATIONS,onPress:()=>onOpen('appNotifications')},
   {title:'营销通知管理',icon:ADS_MARKETING_NOTIFICATIONS,onPress:()=>onOpen('marketingChannels')},
   ...(Platform.OS==='android'?[{title:'管理学习关闭按钮',icon:ADS_LEARNED_CLOSE,onPress:()=>onOpen('learnedRecords')}]:[]),
+  ...(Platform.OS==='android'?[{title:'截图学习',icon:ADS_LEARNED_CLOSE,onPress:onScreenshotLearn}]:[]),
  ];
  return <Background backgroundSource={ADS_WALLPAPER}><View style={s.root}>
   <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.scroll,{paddingBottom:96+navInset}]}>

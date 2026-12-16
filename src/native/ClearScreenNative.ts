@@ -334,6 +334,14 @@ export const ClearScreenNative = {
     const state = await withNativeTimeout<any>(native.deleteAdLearningRule(id), 8000, '学习规则删除超时，请重新检查');
     return {...state, records: Array.isArray(state.records) ? state.records : []};
   },
+  pickAdScreenshot: async (): Promise<{title: string; subtitle: string; control: string} | null> => {
+    if (!native?.pickAdScreenshot) throw new Error('截图学习不可用');
+    return native.pickAdScreenshot();
+  },
+  saveScreenshotAdRule: async (packageName: string, title: string, subtitle: string): Promise<AdLearningState> => {
+    if (!native?.saveScreenshotAdRule) throw new Error('截图学习不可用');
+    return withNativeTimeout(native.saveScreenshotAdRule(packageName, title, subtitle), 8000, '截图规则保存超时');
+  },
   getSnapshot: async (): Promise<BackendSnapshot> => {
     if (!native?.getSnapshot) return fallbackSnapshot();
     return normalizeSnapshot(await withNativeTimeout(native.getSnapshot(), 15_000, '数据读取超时，请重试'));

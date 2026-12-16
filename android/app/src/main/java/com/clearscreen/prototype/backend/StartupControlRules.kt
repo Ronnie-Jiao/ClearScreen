@@ -1,9 +1,19 @@
 package com.clearscreen.prototype.backend
 
-/** Startup actions depend on the control itself, never on surrounding ad copy. */
+/** Identifies dismiss controls after the service has already verified the ad source. */
 internal object StartupControlRules {
+  private val splashAdId = Regex(
+    """(?:[a-z0-9]+_)*(?:splash_ad|app_open_ad)(?:_(?:container|root|layout|view))?|(?:splashad|appopenad)(?:container|root|layout|view)?"""
+  )
+  private val splashAdClasses = setOf(
+    "splashadview", "splashadcontainer", "splashadlayout", "appopenadview", "appopenadcontainer",
+  )
+
+  fun isSplashAdContainer(resourceId: String, className: String): Boolean =
+    splashAdId.matches(resourceId.substringAfter(":id/")) || className.substringAfterLast('.') in splashAdClasses
+
   fun label(labels: List<String>): AdSemanticRules.ControlLabel? =
-    AdSemanticRules.controlLabel(labels)?.takeUnless {
+    if (AdSemanticRules.hasPendingSkipHint(labels)) null else AdSemanticRules.controlLabel(labels)?.takeUnless {
       AdSemanticRules.isContextualAdDismissal(it.value)
     }
 

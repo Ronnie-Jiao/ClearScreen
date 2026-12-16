@@ -20,7 +20,7 @@ import { LOGO } from '../assets';
 import { C, COMPACT_UI } from '../theme';
 
 export type SettingsSection='privacyData'|'helpFeedback'|'about';
-export type HelpDestination='home'|'appManagement'|'servicePermissions'|'systemRecommend'|'appNotifications'|'marketingChannels'|'learnedRecords'|'records'|'privacyData';
+export type HelpDestination='home'|'apps'|'appManagement'|'servicePermissions'|'systemRecommend'|'appNotifications'|'marketingChannels'|'learnedRecords'|'records'|'privacyData';
 type HelpItem={title:string;body:string;keywords:string;destination:HelpDestination};
 type UpdateState='checking'|'unavailable'|'failed'|'latest'|'newer'|'ahead'|'unknown';
 type GitHubRelease={tag_name?:string;name?:string;body?:string;html_url?:string};
@@ -36,6 +36,7 @@ const ANDROID_HELP:HelpItem[]=[
  {title:'选择要处理的应用',body:'打开“广告”页中的“排除应用”，用每个应用旁的开关控制是否自动处理。关闭某个应用后，净屏不会处理该应用。',keywords:'排除应用 应用列表 应用开关 白名单',destination:'appManagement'},
  {title:'学习关闭广告控件',body:'在首页点“学习关闭”，切到出现广告的应用，点学习浮层“选择控件”，再点广告关闭控件中心的蓝色小方框。净屏重新核对并尝试关闭，确认关闭后在本机保存规则；后续只在控件仍可唯一匹配时自动处理。',keywords:'学习关闭 自定义 关闭窗口 控件 选择 确认 学习规则',destination:'home'},
  {title:'查看或删除学习规则',body:'在首页“自定义关闭窗口”区域点“更多”，可查看已学规则并逐条删除。',keywords:'学习关闭 自定义关闭窗口 规则 删除',destination:'learnedRecords'},
+ {title:'从广告截图学习',body:'在“广告”页点“截图学习”，选择截图和所属应用。识别成功后自动保存规则；文案不完整时可补充。下次同一应用出现匹配的弹窗时，净屏会核对可用的关闭按钮。',keywords:'截图学习 导入 图片 广告 标题 副标题',destination:'apps'},
  {title:'查看处理记录',body:'在首页“最近记录”点“更多”查看记录；点某条记录可查看详情。',keywords:'最近记录 日志 处理结果 今日记录',destination:'records'},
  {title:'设置系统推荐',body:'打开“广告 > 系统推荐设置”，选择要处理的项目并按页面提示操作。只会打开对应系统设置页并确认你自己的改动。',keywords:'系统广告 系统推荐 个性化推荐 vivo 小米 华为 设置',destination:'systemRecommend'},
  {title:'应用通知管理',body:'打开“广告 > 应用通知管理”查找应用并查看通知状态。需要授权或连接服务时，按页面提示前往设置或连接。',keywords:'通知 应用通知 关闭通知 搜索应用',destination:'appNotifications'},

@@ -43,9 +43,10 @@ internal class ClearScreenAdLearning(
   private val safeRoot: () -> AccessibilityNodeInfo?,
   private val validatePage: (AccessibilityNodeInfo, PageSafety) -> Boolean,
   private val canTouch: (String, Int, Rect) -> Boolean,
+  private val canReplayAdSource: (String, Int, Rect, AccessibilityNodeInfo) -> Boolean,
   private val resumeScan: () -> Unit,
   private val resumeAfterReplayMiss: () -> Unit,
-  private val sendGesture: (GestureDescription, () -> Boolean) -> Boolean,
+  private val sendGesture: (GestureDescription, () -> Boolean, () -> Boolean) -> Boolean,
 ) {
   private val wm = service.getSystemService(WindowManager::class.java)
   private var sessionStarted = 0L
@@ -1195,8 +1196,8 @@ internal class ClearScreenAdLearning(
     }
   }
 
-  private fun click(frame: Frame, target: Control, selector: JSONObject, current: () -> Boolean = { true },
-    track: (AccessibilityNodeInfo) -> Unit = { trackedNode = it }): Boolean = runCatching {
+  private fun click(frame: Frame, target: Control, selector: JSONObject, current: () -> Boolean,
+    requireAdSource: Boolean = false, track: (AccessibilityNodeInfo) -> Unit = { trackedNode = it }): Boolean = runCatching {
     val focused = selector.optInt("version") == 5
     if (!current() || !allowed() || !eligible(frame.page, target, allowUnclickable = true) ||
       !focused && !canTouch(frame.page.pkg, frame.page.window, target.bounds)) return@runCatching false
@@ -1209,6 +1210,10 @@ internal class ClearScreenAdLearning(
     if (!current() || !allowed() || !eligible(frame.page, refreshed, allowUnclickable = true) ||
       !sameTarget ||
       !canTouch(frame.page.pkg, frame.page.window, refreshed.bounds)) return@runCatching false
+    val sourceCurrent = {
+      !requireAdSource || canReplayAdSource(frame.page.pkg, frame.page.window, refreshed.bounds, live)
+    }
+    if (!sourceCurrent()) return@runCatching false
     @Suppress("DEPRECATION")
     val tracked = AccessibilityNodeInfo.obtain(live)
     track(tracked)
@@ -1225,12 +1230,12 @@ internal class ClearScreenAdLearning(
     } else {
       // UI-thread gesture dispatch must never wait while holding this lock.
       // The posted action re-checks consent, rules, window and generation there.
-      touch(live, current)
+      touch(live, current, sourceCurrent)
     }
   }.getOrDefault(false)
 
   /** A node the SDK hides from accessibility still responds to a real touch at its center. */
-  private fun touch(node: AccessibilityNodeInfo, current: () -> Boolean): Boolean {
+  private fun touch(node: AccessibilityNodeInfo, current: () -> Boolean, sourceCurrent: () -> Boolean): Boolean {
     val bounds = Rect().also(node::getBoundsInScreen)
     if (bounds.isEmpty || !current() || !allowed() ||
       !canTouch(node.packageName?.toString().orEmpty(), node.windowId, bounds)) return false
@@ -1240,11 +1245,11 @@ internal class ClearScreenAdLearning(
     val pkg = node.packageName?.toString().orEmpty()
     val window = node.windowId
     return runCatching {
-      sendGesture(gesture) {
+      sendGesture(gesture, {
         val rule = store.getAppRule(pkg)
         current() && allowed() && canTouch(pkg, window, bounds) &&
           (active && !replaying || rule.skipEnabled && !rule.whitelist)
-      }
+      }, sourceCurrent)
     }.getOrDefault(false)
   }
 
@@ -1415,7 +1420,7 @@ internal class ClearScreenAdLearning(
                     candidate.selector)) ReplayAttempt()
                 else {
                   var tracked: AccessibilityNodeInfo? = null
-                  val sent = click(captured, live, candidate.selector, current) { tracked = it }
+                  val sent = click(captured, live, candidate.selector, current, requireAdSource = true) { tracked = it }
                   val clicked = if (sent && tracked != null) Clicked(captured.page, tracked!!) else {
                     @Suppress("DEPRECATION") tracked?.recycle()
                     null

@@ -20,6 +20,22 @@ internal object AdCreativeRules {
       "com.nowcasting.activity:id/cll_close_3",
     )
 
+  const val CAIYUN_SPLASH_CONTAINER_ID = "com.nowcasting.activity:id/splash_container"
+
+  /** Caiyun's host splash wrapper must actually contain a nearly full-size creative. */
+  fun hasCaiyunSplashStructure(
+    packageName: String,
+    containerId: String,
+    container: AdGeometryRules.Box,
+    screen: AdGeometryRules.Box,
+    creatives: List<AdGeometryRules.Box>,
+  ): Boolean = packageName == "com.nowcasting.activity" && containerId == CAIYUN_SPLASH_CONTAINER_ID &&
+    contains(screen, container) && container.width >= screen.width * 0.90 && container.height >= screen.height * 0.70 &&
+    creatives.any { creative ->
+      contains(container, creative) && creative.width >= container.width * 0.90 &&
+        creative.height >= container.height * 0.70
+    }
+
   /** Live Caiyun splash: the SDK exposes a redirect hint but rasterizes its ad badge. */
   fun hasCaiyunRedirectSplash(
     packageName: String,
@@ -32,26 +48,19 @@ internal object AdCreativeRules {
     creatives: List<AdGeometryRules.Box>,
   ): Boolean {
     val label = AdSemanticRules.normalize(skipText)
-    if (packageName != "com.nowcasting.activity" ||
-      containerId != "com.nowcasting.activity:id/splash_container" ||
+    if (!hasCaiyunSplashStructure(packageName, containerId, container, screen, creatives) ||
       AdSemanticRules.isBlockedSkipLabel(skipText) ||
       (!AdSemanticRules.isPlainSkip(label) && !AdSemanticRules.isCountdownSkip(label)) ||
-      !contains(screen, container) || !contains(container, skip) ||
-      container.width < screen.width * 0.90 || container.height < screen.height * 0.70 ||
+      !contains(container, skip) ||
       skip.width > container.width * 0.30 || skip.height > container.height * 0.10
     ) return false
-    val largeCreative = creatives.any { creative ->
-      contains(container, creative) && creative.width >= container.width * 0.90 &&
-        creative.height >= container.height * 0.70
-    }
-    val redirectHint = texts.any { text ->
+    return texts.any { text ->
       contains(container, text.bounds) &&
         AdSemanticRules.normalize(text.value) in setOf(
           "摇一摇跳转至第三方应用或详情页",
           "点击跳转详情页或第三方应用",
         )
     }
-    return largeCreative && redirectHint
   }
 
   /** Caiyun's inline swipe-to-redirect video card; callers still require its real close node and OCR X. */

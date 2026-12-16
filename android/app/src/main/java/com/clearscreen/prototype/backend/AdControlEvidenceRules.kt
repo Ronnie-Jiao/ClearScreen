@@ -15,9 +15,12 @@ internal object AdControlEvidenceRules {
     val readyCountdown: Boolean = false,
     /** A marked ad root owns both the visible creative and the candidate control. */
     val structuralAdContainer: Boolean = false,
+    val downloadSplash: Boolean = false,
+    val promotionalOverlay: Boolean = false,
   ) {
     fun permits(label: AdSemanticRules.ControlLabel): Boolean {
       if (!visual) return false
+      if (promotionalOverlay && label.kind != AdSemanticRules.ControlKind.SKIP) return true
       if (label.kind == AdSemanticRules.ControlKind.GLYPH) {
         // A full-screen X needs the same ad ownership/disclosure as a labelled
         // close. Its screen corner cannot supply or veto that evidence.
@@ -33,15 +36,18 @@ internal object AdControlEvidenceRules {
 
     fun permitsVisualTouch(label: AdSemanticRules.ControlLabel): Boolean =
       fullScreen && permits(label) &&
-        ((badge && redirect) || (adContainer && (badge || redirect)))
+        ((badge && redirect) || (adContainer && (badge || redirect)) ||
+          (downloadSplash && badge && label.kind == AdSemanticRules.ControlKind.SKIP))
   }
+
+  private val brandedInteractionBadge = Regex("""(?:互动广告|互動廣告)[\u3400-\u9fffa-z0-9]{1,12}""")
+
+  fun isExplicitAdBadge(value: String): Boolean = AdSemanticRules.normalize(value) in AdCopyCatalog.badges
 
   fun isAdBadge(value: String): Boolean {
     val text = AdSemanticRules.normalize(value)
-    if (listOf("免广告", "去广告", "无广告", "广告设置", "关闭广告", "跳过广告").any(text::contains)) return false
-    return text in setOf("广告", "推荐广告", "互动广告", "推广", "赞助", "ad", "ads", "sponsored", "advertisement") ||
-      (text.contains("广告") && text.length <= 20) ||
-      (text.startsWith("互动广告") && text.length <= 18)
+    if (text in AdCopyCatalog.badges || text in AdCopyCatalog.genericBadges) return true
+    return brandedInteractionBadge.matches(text) && AdCopyCatalog.nonBadgeCopy.none(text::contains)
   }
 
   fun isAdContainer(resourceId: String): Boolean = Regex(
@@ -60,16 +66,29 @@ internal object AdControlEvidenceRules {
 
   fun hasRedirectDisclosure(value: String): Boolean {
     val text = AdSemanticRules.normalize(value)
-    val destination = listOf("详情页", "详情页面", "第三方应用", "第三方app", "第三方页面").any(text::contains)
-    if (destination && listOf("跳转", "开启", "点击", "滑动", "互动").any(text::contains)) return true
-    return listOf("翻转手机", "扭转手机", "扭动手机", "摇一摇", "扭一扭").any(text::contains) &&
-      (text.contains("前往淘宝") || text.contains("开启详情"))
+    val motion = AdCopyCatalog.motionActions.any(text::contains)
+    return AdCopyCatalog.redirectDestinations.any(text::contains) &&
+      (AdCopyCatalog.redirectActions.any(text::contains) || motion) ||
+      motion && AdCopyCatalog.motionDestinations.any(text::contains)
   }
 
   fun hasCallToAction(value: String): Boolean {
     val text = AdSemanticRules.normalize(value)
-    return listOf("立即打开", "立即下载", "安全下载", "查看详情", "了解更多", "立即前往").any(text::contains)
+    return AdCopyCatalog.downloadActions.any(text::contains) || AdCopyCatalog.promotionalActions.any(text::contains)
   }
+
+  fun isDownloadAction(value: String): Boolean = AdSemanticRules.normalize(value) in AdCopyCatalog.downloadActions
+
+  private val promotionOverlayId = Regex(
+    """(?:[a-z0-9]+_)*(?:promo|promotion|marketing|campaign|upsell)_(?:overlay|popup|dialog|float|floating|pendant)(?:_(?:root|container|layout|view))?"""
+  )
+  private val promotionOverlayClasses = setOf(
+    "promotionpopup", "promotionoverlay", "marketingpopup", "marketingoverlay", "campaignpopup", "campaignoverlay",
+  )
+
+  fun isPromotionOverlay(resourceId: String, className: String): Boolean =
+    promotionOverlayId.matches(resourceId.substringAfter(":id/")) ||
+      className.substringAfterLast('.') in promotionOverlayClasses
 
   /** Independent touch area, adapted to density and its own scope; no corner checks. */
   fun isIndependentControl(

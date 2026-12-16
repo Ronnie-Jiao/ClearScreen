@@ -1,5 +1,6 @@
 package com.clearscreen.prototype.backend
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Intent
@@ -19,6 +20,7 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.WritableArray
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.BaseActivityEventListener
 import com.facebook.react.bridge.LifecycleEventListener
 import java.security.MessageDigest
 import java.util.concurrent.ExecutorService
@@ -26,6 +28,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.atomic.AtomicReference
 import java.util.Locale
 
 class ClearScreenNativeModule(
@@ -38,6 +41,43 @@ class ClearScreenNativeModule(
   private val store by storeDelegate
   private val privacyConsentStore by lazy { ClearScreenPrivacyConsentStore(reactContext) }
   private val executor = Executors.newSingleThreadExecutor()
+  private val screenshotPick = AtomicReference<Promise?>()
+  private val screenshotPickerRequest = 5406
+  private val screenshotListener = object : BaseActivityEventListener() {
+    override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+      if (requestCode != screenshotPickerRequest) return
+      val promise = screenshotPick.get() ?: return
+      val uri = data?.data
+      if (resultCode != Activity.RESULT_OK || uri == null) {
+        if (screenshotPick.compareAndSet(promise, null)) promise.resolve(null)
+        return
+      }
+      try {
+        executor.execute {
+          try {
+            requirePrivacyConsent()
+            AdScreenshotImporter.recognize(reactContext.contentResolver, uri) { result ->
+              if (!screenshotPick.compareAndSet(promise, null)) return@recognize
+              if (!privacyConsentStore.hasCurrentConsent() || result.isFailure) {
+                promise.reject("AD_SCREENSHOT", "截图识别失败，请重新选择")
+              } else {
+                val (title, subtitle, control) = result.getOrThrow()
+                promise.resolve(Arguments.createMap().apply {
+                  putString("title", title)
+                  putString("subtitle", subtitle)
+                  putString("control", control)
+                })
+              }
+            }
+          } catch (_: Exception) {
+            if (screenshotPick.compareAndSet(promise, null)) promise.reject("AD_SCREENSHOT", "无法读取这张截图")
+          }
+        }
+      } catch (_: Exception) {
+        if (screenshotPick.compareAndSet(promise, null)) promise.reject("AD_SCREENSHOT", "截图识别暂不可用")
+      }
+    }
+  }
   private val snapshotExecutor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
     ArrayBlockingQueue<Runnable>(4), { task -> Thread(task, "clearscreen-snapshot").apply { isDaemon = true } })
   private val healthExecutor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -57,6 +97,7 @@ class ClearScreenNativeModule(
 
   init {
     reactContext.addLifecycleEventListener(this)
+    reactContext.addActivityEventListener(screenshotListener)
     // Keep the wireless-debugging channel alive while the app is on screen and
     // heal it after the system turns the toggle off or reaps an idle socket.
     adbWatchdogExecutor.scheduleWithFixedDelay(
@@ -151,7 +192,32 @@ class ClearScreenNativeModule(
   @ReactMethod
   fun deleteAdLearningRule(key: String, promise: Promise) = learningCommand(promise, "delete", key)
 
-  private fun learningCommand(promise: Promise, action: String, key: String? = null) {
+  @ReactMethod
+  fun pickAdScreenshot(promise: Promise) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post {
+      try {
+        requirePrivacyConsent()
+        val activity = reactContext.currentActivity ?: error("应用窗口不可用")
+        check(screenshotPick.compareAndSet(null, promise)) { "正在识别截图" }
+        activity.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+          addCategory(Intent.CATEGORY_OPENABLE)
+          type = "image/*"
+          addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }, screenshotPickerRequest)
+      } catch (error: Exception) {
+        screenshotPick.compareAndSet(promise, null)
+        promise.reject("AD_SCREENSHOT", error.message ?: "无法打开图片选择器")
+      }
+    }
+  }
+
+  @ReactMethod
+  fun saveScreenshotAdRule(packageName: String, title: String, subtitle: String, promise: Promise) =
+    learningCommand(promise, "saveScreenshot", screenshot = Triple(packageName, title, subtitle))
+
+  private fun learningCommand(
+    promise: Promise, action: String, key: String? = null, screenshot: Triple<String, String, String>? = null,
+  ) {
     val deadline = SystemClock.elapsedRealtime() + if (action == "state") 3_000L else 6_000L
     android.os.Handler(android.os.Looper.getMainLooper()).post {
       synchronized(ClearScreenPrivacyConsentStore.operationLock) {
@@ -175,6 +241,12 @@ class ClearScreenNativeModule(
               check(store.deleteLearnedAdRule(key.orEmpty())) { "记录不存在或删除失败" }
               learning?.onRuleDeleted()
             }
+            "saveScreenshot" -> {
+              val (packageName, title, subtitle) = checkNotNull(screenshot)
+              require(packageName.isNotBlank() && packageName != reactContext.packageName &&
+                reactContext.packageManager.getLaunchIntentForPackage(packageName) != null) { "请选择已安装的应用" }
+              check(store.saveLearnedAdRule(AdScreenshotRule.create(packageName, title, subtitle))) { "截图规则保存失败" }
+            }
           }
           val rules = store.getLearnedAdRules()
           val records = Arguments.createArray()
@@ -183,11 +255,16 @@ class ClearScreenNativeModule(
             val id = rule.optString("key")
             if (id.isBlank()) continue
             val selectorVersion = rule.optJSONObject("selector")?.optInt("version") ?: 0
+            val screenshotRule = AdScreenshotRule.read(rule)
             records.pushMap(Arguments.createMap().apply {
               putString("id", id)
               putString("appId", rule.optString("pkg"))
               putDouble("timestamp", rule.optLong("created", 0L).toDouble())
-              putBoolean("needsRelearn", selectorVersion !in 2..5)
+              putBoolean("needsRelearn", selectorVersion !in 2..5 && screenshotRule == null)
+              if (screenshotRule != null) {
+                putString("screenshotTitle", screenshotRule.title)
+                putString("screenshotSubtitle", screenshotRule.subtitle)
+              }
             })
           }
           promise.resolve(Arguments.createMap().apply {
@@ -721,6 +798,8 @@ class ClearScreenNativeModule(
   override fun invalidate() {
     hostResumed = false
     reactContext.removeLifecycleEventListener(this)
+    reactContext.removeActivityEventListener(screenshotListener)
+    screenshotPick.getAndSet(null)?.reject("AD_SCREENSHOT", "截图识别已取消")
     ClearScreenSettingsObserver.clear()
     permissionReader.close()
     cleanupController.close()

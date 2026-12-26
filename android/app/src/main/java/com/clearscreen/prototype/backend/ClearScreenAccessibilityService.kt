@@ -295,7 +295,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
           observeForeground(packageName)
           if (event.windowId == foreground.windowId) {
             val component = event.className?.toString()?.lowercase(Locale.ROOT)
-            adSdkWindow = if (component != null && component in AD_SDK_ACTIVITY_CLASSES) {
+            adSdkWindow = if (component != null && isAdSplashActivity(component)) {
               AdSdkWindow(packageName, event.windowId)
             } else null
           }
@@ -565,6 +565,11 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     observedForegroundPackage == packageName &&
     SystemClock.uptimeMillis() - foregroundEntryAt in 0L..STARTUP_CONTROL_WINDOW_MS
 
+  private fun isAdSplashActivity(component: String): Boolean =
+    component in AD_SDK_ACTIVITY_CLASSES ||
+      component.contains("splashadactivity") || component.contains("appopenadactivity") ||
+      component.contains(".splashad.")
+
   private fun clearVisualState() {
     adSdkWindow = null
     lateVisualProbe = null
@@ -695,7 +700,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     val sourceCurrent = when (action.ruleId) {
       UNIFIED_CONTROL_RULE -> true
       STARTUP_CONTROL_RULE -> liveSnapshot.nodes.firstOrNull { it.node == action.target }?.let { owner ->
-        startupAdScopes(liveSnapshot).any { ownsStartupControl(liveSnapshot, it, action.targetBounds, owner) }
+        startupAdScopes(liveSnapshot, ocrFrame).any { ownsStartupControl(liveSnapshot, it, action.targetBounds, owner) }
       } == true
       else -> hasConfirmedAdSource(liveSnapshot, action.targetBounds, action.target, ocrFrame)
     }
@@ -1953,7 +1958,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
       isProtectedTimeSensitiveSnapshot(root, snapshot) || adGesturePending || pendingVisualAction != null ||
       adLearning?.blocksReplay == true || adLearning?.preparingSelection == true
     ) return false
-    val adScopes = startupAdScopes(snapshot)
+    val adScopes = startupAdScopes(snapshot, frame)
     if (adScopes.isEmpty()) return false
     val candidates = frame.controlText.mapNotNull { line ->
       val label = StartupControlRules.label(listOf(line.text)) ?: return@mapNotNull null
@@ -1972,9 +1977,19 @@ class ClearScreenAccessibilityService : AccessibilityService() {
         frame.visualCloseGlyphs.firstOrNull { Rect.intersects(it.screenBounds, line.screenBounds) }
           ?: return@mapNotNull null
       } else null
-      val bounds = frame.visualButtons.firstOrNull {
+      val visualButtonBounds = frame.visualButtons.firstOrNull {
         it.bounds.contains(line.screenBounds) && StartupControlRules.label(listOf(it.label.text))?.kind == label.kind
-      }?.bounds ?: glyph?.screenBounds?.takeIf { hasConfirmedAdSource(snapshot, it) } ?: return@mapNotNull null
+      }?.bounds
+      val labelBounds = line.screenBounds
+      val bounds = visualButtonBounds
+        ?: glyph?.screenBounds?.takeIf { hasConfirmedAdSource(snapshot, it) }
+        ?: labelBounds.takeIf { candidate ->
+          adScopes.any { startupOcrOwnsControl(frame, snapshot, it, candidate) } &&
+            AdControlEvidenceRules.isIndependentControl(candidate.toBox(), labelBounds.toBox(),
+              snapshot.rootBounds.toBox(), snapshot.rootBounds.toBox(), resources.displayMetrics.density.toDouble(),
+              label.kind == AdSemanticRules.ControlKind.GLYPH)
+        }
+        ?: return@mapNotNull null
       if (adScopes.none { startupOcrOwnsControl(frame, snapshot, it, bounds) } || !frame.displayBounds.contains(bounds) ||
         !AdControlEvidenceRules.isIndependentControl(bounds.toBox(), line.screenBounds.toBox(),
           snapshot.rootBounds.toBox(), snapshot.rootBounds.toBox(), resources.displayMetrics.density.toDouble(),
@@ -1990,7 +2005,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     val (label, bounds) = candidate
     val liveRoot = findRootForPackage(packageName) ?: return false
     val live = AccessibilitySnapshot.capture(liveRoot)
-    if (startupAdScopes(live).none { startupOcrOwnsControl(frame, live, it, bounds) } ||
+    if (startupAdScopes(live, frame).none { startupOcrOwnsControl(frame, live, it, bounds) } ||
       !startupOcrCurrent(frame, live, label.value) ||
       isProtectedTimeSensitiveSnapshot(liveRoot, live) || hasStartupAccessibleOwner(live, bounds, label) ||
       !visualWindowUnobstructed(liveRoot, bounds) || !isEligibleForegroundPackage(packageName)
@@ -2048,9 +2063,9 @@ class ClearScreenAccessibilityService : AccessibilityService() {
         isAppProcessingEnabled(packageName) &&
           isEligibleForegroundPackage(packageName) && currentForegroundWindowId() == live.windowId
       }, sourceCurrent = {
-        canActOnAdSource(packageName, live.windowId, bounds) { _, latest ->
+        canActOnAdSource(packageName, live.windowId, bounds, frame = frame) { _, latest ->
           startupOcrCurrent(frame, latest, label.value) && !hasStartupAccessibleOwner(latest, bounds, label) &&
-            startupAdScopes(latest).any { startupOcrOwnsControl(frame, latest, it, bounds) }
+            startupAdScopes(latest, frame).any { startupOcrOwnsControl(frame, latest, it, bounds) }
         }
       })
     }.getOrDefault(false)
@@ -2221,7 +2236,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     val result = when {
       !sameWindow -> "pending"
       stillPresent || learnedCopyRemains -> "failed"
-      startup && verifiedStartupAdScopes(snapshot).none { it.bounds.contains(pending.button) } &&
+      startup && startupAdScopes(snapshot, frame).none { it.bounds.contains(pending.button) } &&
         (snapshot.signature != pending.signature || frame.lines.size >= 4) -> "success"
       pending.ruleId == OCR_FLOATING_CLOSE_RULE && adEvidenceRemains -> "failed"
       structuralFloating && (snapshot.signature != pending.signature || frame.lines.size >= 2) -> "success"
@@ -2322,9 +2337,9 @@ class ClearScreenAccessibilityService : AccessibilityService() {
       }
       .toList()
     val campaignCandidates = skipCandidates.filter { line ->
-      hasConfirmedAdSource(snapshot, line.screenBounds) &&
-        frame.visualButtons.any { it.bounds.contains(line.screenBounds) } &&
-        hasOcrBackedSplashAdContext(line.text, line.screenBounds, line.screenBounds, snapshot, frame)
+      val controlBounds = frame.visualButtons.firstOrNull { it.bounds.contains(line.screenBounds) }?.bounds
+        ?: line.screenBounds
+      hasOcrBackedSplashAdContext(line.text, controlBounds, line.screenBounds, snapshot, frame)
     }
     if (campaignCandidates.isEmpty()) {
       recordWifiDiagnostic(packageName, "splash-skip", "reason=insufficient-splash-evidence " +
@@ -2398,8 +2413,10 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     Log.i(TAG, "splash-ocr-skip candidate window=${frame.windowId} label=${skipLine.compactText} " +
       "stage=$attemptStage ageMs=${now - frame.capturedAt}")
 
-    val centerX = skipLine.screenBounds.centerX().toFloat()
-    val centerY = skipLine.screenBounds.centerY().toFloat()
+    val controlBounds = frame.visualButtons.firstOrNull { it.bounds.contains(skipLine.screenBounds) }?.bounds
+      ?: skipLine.screenBounds
+    val centerX = controlBounds.exactCenterX()
+    val centerY = controlBounds.exactCenterY()
     val path = Path().apply {
       moveTo(centerX, centerY)
       lineTo(centerX + 1f, centerY)
@@ -2414,7 +2431,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
             !isEligibleForegroundPackage(packageName)
           ) return
           Log.i(TAG, "ad-action package=$packageName rule=$actionRuleId window=${frame.windowId} " +
-            "bounds=${skipLine.screenBounds} gesture=completed result=unconfirmed")
+            "bounds=$controlBounds gesture=completed result=unconfirmed")
           store.appendEvent(
             type = "skip",
             packageName = packageName,
@@ -2432,7 +2449,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
         override fun onCancelled(gestureDescription: GestureDescription?) {
           if (!ensureConsentAndStore() || !::store.isInitialized) return
           Log.i(TAG, "ad-action package=$packageName rule=$actionRuleId " +
-            "window=${frame.windowId} bounds=${skipLine.screenBounds} gesture=cancelled")
+            "window=${frame.windowId} bounds=$controlBounds gesture=cancelled")
           store.appendEvent(
             type = "skip",
             packageName = packageName,
@@ -2441,12 +2458,18 @@ class ClearScreenAccessibilityService : AccessibilityService() {
             text = "跳过手势未完成",
           )
         }
-      }, sourceCurrent = { canActOnAdSource(packageName, frame.windowId, skipLine.screenBounds) })
+      }, sourceCurrent = {
+        canActOnAdSource(packageName, frame.windowId, controlBounds, frame = frame) { _, latest ->
+          isOcrWindowCurrent(frame, latest) && isOcrScopeCurrent(frame, latest, "0") &&
+            isSemanticSplashPage(latest, frame) &&
+            hasOcrBackedSplashAdContext(skipLine.text, controlBounds, skipLine.screenBounds, latest, frame)
+        }
+      })
     }.getOrDefault(false)
     if (!dispatched) {
       lastScanReason = "ocr-gesture-rejected"
       Log.i(TAG, "ad-action package=$packageName rule=$actionRuleId " +
-        "window=${frame.windowId} bounds=${skipLine.screenBounds} gesture=not-dispatched")
+        "window=${frame.windowId} bounds=$controlBounds gesture=not-dispatched")
       store.appendEvent(
         type = "skip",
         packageName = packageName,
@@ -2830,7 +2853,8 @@ class ClearScreenAccessibilityService : AccessibilityService() {
               .flatMap { it.controlLabels.asSequence() }.distinct().joinToString(" ")))
         }
       val readyCountdown = label.kind == AdSemanticRules.ControlKind.SKIP &&
-        AdSemanticRules.isCountdownSkip(label.value) && SystemClock.uptimeMillis() - foregroundEntryAt in 0L..8_000L
+        AdSemanticRules.isCountdownSkip(label.value) &&
+        SystemClock.uptimeMillis() - foregroundEntryAt in 0L..STARTUP_CONTROL_WINDOW_MS
       val downloadSplash = fullScreen && isAppStartup(snapshot.packageName) &&
         label.kind == AdSemanticRules.ControlKind.SKIP &&
         composition.any { isExplicitAdBadge(normalizeLabel(it.value)) &&
@@ -3099,10 +3123,22 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     postNextAdScan(ticket)
   }
 
-  private fun verifiedStartupAdScopes(snapshot: AccessibilitySnapshot): List<ScreenNode> =
+  private fun verifiedStartupAdScopes(snapshot: AccessibilitySnapshot): List<ScreenNode> {
     if (adSdkWindow == AdSdkWindow(snapshot.packageName, snapshot.windowId)) {
-      listOfNotNull(snapshot.nodesByPath["0"])
-    } else (snapshot.splashAdContainers + snapshot.adSourceContainers).distinctBy { it.path }
+      return listOfNotNull(snapshot.nodesByPath["0"])
+    }
+    val known = (snapshot.splashAdContainers + snapshot.adSourceContainers).distinctBy { it.path }
+    if (known.isNotEmpty()) return known
+    // Many app-open ads render inside a plain root layout without a known SDK
+    // id or class. Inside the startup window, a full-screen non-scrollable page
+    // with a large visual creative is a safe generic scope; the control itself
+    // still has to pass the compact independent skip/close checks.
+    if (isAppStartup(snapshot.packageName) && startupScreenAllowed(snapshot) &&
+      isSemanticSplashPage(snapshot) && hasLargeSplashCreative(snapshot)) {
+      return listOfNotNull(snapshot.nodesByPath["0"])
+    }
+    return emptyList()
+  }
 
   private fun observeStartupSplash(snapshot: AccessibilitySnapshot) {
     val first = firstStartupSplash
@@ -3125,10 +3161,18 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     if (first.ended || first.packageName != snapshot.packageName || first.windowId != snapshot.windowId ||
       SystemClock.uptimeMillis() - foregroundEntryAt !in 0L..STARTUP_SPLASH_WAIT_MS
     ) return null
-    return verifiedStartupAdScopes(snapshot).singleOrNull {
+    verifiedStartupAdScopes(snapshot).singleOrNull {
       it.path == first.path && it.resourceId == first.resourceId &&
         it.className == first.className && it.bounds == first.bounds
+    }?.let { return it }
+    if (first.path == "0") {
+      val root = snapshot.nodesByPath["0"] ?: return null
+      return root.takeIf {
+        it.resourceId == first.resourceId && it.className == first.className && it.bounds == first.bounds &&
+          startupScreenAllowed(snapshot) && isSemanticSplashPage(snapshot) && hasLargeSplashCreative(snapshot)
+      }
     }
+    return null
   }
 
   private fun startupScreenAllowed(snapshot: AccessibilitySnapshot): Boolean =
@@ -3136,10 +3180,20 @@ class ClearScreenAccessibilityService : AccessibilityService() {
       snapshot.nodes.none { it.isVisible && (it.isPassword || it.isEditable && it.isFocused) } &&
       !AdDecisionPolicy.isProtectedConfirmation(snapshot.nodes.filter { it.isVisible }.map { it.compactLabel })
 
-  private fun startupAdScopes(snapshot: AccessibilitySnapshot, ownedAction: DetectionAction? = null): List<ScreenNode> {
-    val scopes = if (isAppStartup(snapshot.packageName) ||
-      ownedAction?.let { ownsStartupNativeTouch(snapshot.packageName, it) } == true
-    ) verifiedStartupAdScopes(snapshot) else listOfNotNull(trackedStartupSplash(snapshot))
+  private fun startupAdScopes(
+    snapshot: AccessibilitySnapshot,
+    frame: OcrFrame? = null,
+    ownedAction: DetectionAction? = null,
+  ): List<ScreenNode> {
+    val scopes = if (isAppStartup(snapshot.packageName)) {
+      val verified = verifiedStartupAdScopes(snapshot)
+      if (verified.isNotEmpty()) verified
+      else if (frame != null && startupScreenAllowed(snapshot) &&
+        isSemanticSplashPage(snapshot, frame) && frame.rasterCreative
+      ) listOfNotNull(snapshot.nodesByPath["0"]) else emptyList()
+    } else if (ownedAction?.let { ownsStartupNativeTouch(snapshot.packageName, it) } == true) {
+      verifiedStartupAdScopes(snapshot).ifEmpty { listOfNotNull(trackedStartupSplash(snapshot)) }
+    } else listOfNotNull(trackedStartupSplash(snapshot))
     return if (scopes.isNotEmpty() && startupScreenAllowed(snapshot)) scopes else emptyList()
   }
 
@@ -3169,7 +3223,7 @@ class ClearScreenAccessibilityService : AccessibilityService() {
   private fun findStartupControl(
     snapshot: AccessibilitySnapshot, frame: OcrFrame?, ownedAction: DetectionAction? = null,
   ): DetectionAction? {
-    val adScopes = startupAdScopes(snapshot, ownedAction)
+    val adScopes = startupAdScopes(snapshot, frame, ownedAction)
     if (adScopes.isEmpty()) return null
     val candidates = snapshot.nodes.asSequence().filter {
       it.isVisible && it.isEnabled && !it.isEditable && !it.isPassword && !it.isScrollable &&
@@ -3204,7 +3258,8 @@ class ClearScreenAccessibilityService : AccessibilityService() {
         (it.path == owner.path || AdDecisionPolicy.isDescendantOf(it.path, owner.path)) }
       if (local.any { it.isScrollable || it.isEditable || it.isPassword || it.node.isCheckable ||
           AdSemanticRules.isBusinessControlResource(it.resourceId) ||
-          it.controlLabels.any { value -> !StartupControlRules.supportsLabel(value) }
+          it.controlLabels.any { value -> AdSemanticRules.isBlockedControlLabel(value) ||
+            AdSemanticRules.isSensitiveUiContext(value) }
         } || frame?.takeIf { isOcrWindowCurrent(it, snapshot) }?.lines.orEmpty().any {
           owner.bounds.contains(it.screenBounds.centerX(), it.screenBounds.centerY()) &&
             (AdSemanticRules.isBlockedControlLabel(it.text) || AdSemanticRules.hasPendingSkipHint(listOf(it.text)))
@@ -5676,8 +5731,8 @@ class ClearScreenAccessibilityService : AccessibilityService() {
     private const val FLOATING_STRUCTURE_CONTROL_RULE = "builtin.floating.close.structure"
     private const val STARTUP_CONTROL_RULE = "builtin.startup.close.control"
     private const val STARTUP_OCR_CONTROL_RULE = "builtin.startup.close.ocr-control"
-    private const val STARTUP_CONTROL_WINDOW_MS = 8_000L
-    private const val STARTUP_SPLASH_WAIT_MS = 12_000L
+    private const val STARTUP_CONTROL_WINDOW_MS = 12_000L
+    private const val STARTUP_SPLASH_WAIT_MS = 16_000L
     private const val LATE_VISUAL_PROBE_WINDOW_MS = 2_200L
     private const val LATE_VISUAL_PROBE_INTERVAL_MS = 5_000L
     private const val STARTUP_NATIVE_TOUCH_LEASE_MS = 2_000L
@@ -5816,6 +5871,9 @@ class ClearScreenAccessibilityService : AccessibilityService() {
       "com.bytedance.sdk.openadsdk.activity.ttfullscreenvideoactivity",
       "com.bytedance.sdk.openadsdk.activity.ttfullscreenexpressvideoactivity",
       "com.google.android.gms.ads.adactivity",
+      "com.qq.e.ads.portraitadactivity",
+      "com.qq.e.ads.landscapeadactivity",
+      "com.kwad.sdk.api.proxy.app.adactivity",
     )
     private val AD_SDK_VIEW_CLASSES = setOf(
       "com.google.android.gms.ads.adview",

@@ -3,7 +3,7 @@ package com.clearscreen.prototype.backend
 /** Identifies dismiss controls after the service has already verified the ad source. */
 internal object StartupControlRules {
   private val splashAdId = Regex(
-    """(?:[a-z0-9]+_)*(?:splash_ad|app_open_ad)(?:_(?:container|root|layout|view))?|(?:splashad|appopenad)(?:container|root|layout|view)?"""
+    """(?:[a-z0-9]+_)*(?:(?:splash|app_open)(?:_ad)?_(?:container|root|layout|view)|(?:splash|app_open)_ad)|(?:splashad|appopenad)(?:container|root|layout|view)?"""
   )
   private val splashAdClasses = setOf(
     "splashadview", "splashadcontainer", "splashadlayout", "appopenadview", "appopenadcontainer",

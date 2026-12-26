@@ -49,6 +49,7 @@ internal class ClearScreenAdLearning(
   private val sendGesture: (GestureDescription, () -> Boolean, () -> Boolean) -> Boolean,
 ) {
   private val wm = service.getSystemService(WindowManager::class.java)
+  private fun t(zh: String, en: String): String = ClearScreenLocalization.t(service, zh, en)
   private var sessionStarted = 0L
   @Volatile private var learningActive = false
   @Volatile private var generation = 0L
@@ -778,7 +779,7 @@ internal class ClearScreenAdLearning(
     stop()
     sessionStarted = SystemClock.uptimeMillis()
     learningActive = true
-    message = "学习中"
+    message = t("学习中", "Learning")
     handler.post(tick)
   }
   fun stop(result: String = "", resumeProcessing: Boolean = false) {
@@ -818,7 +819,7 @@ internal class ClearScreenAdLearning(
         val wasReplay = replaying
         generation++
         clearPending()
-        if (wasReplay || !active) resumeScan() else toast("处理超时，请重试")
+        if (wasReplay || !active) resumeScan() else toast(t("处理超时，请重试", "Timed out. Please try again."))
       }
     }, timeoutMs)
     return token
@@ -840,7 +841,7 @@ internal class ClearScreenAdLearning(
           }
         }
         if (!selecting && overlay == null) showToolbar()
-      }.onFailure { stop("学习暂不可用") }
+      }.onFailure { stop(t("学习暂不可用", "Ad learning is unavailable")) }
       if (active) handler.postDelayed(this, if (selecting) 700L else 400L)
     }
   }
@@ -880,7 +881,7 @@ internal class ClearScreenAdLearning(
   }
 
   private fun showToolbar() {
-    val select = toolbarButton("选择控件", primary = true) { selectControl() }
+    val select = toolbarButton(t("选择控件", "Select control"), primary = true) { selectControl() }
     val row = LinearLayout(service).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
@@ -896,9 +897,9 @@ internal class ClearScreenAdLearning(
         setBackgroundColor(Color.argb(100, 255, 255, 255))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       }, LinearLayout.LayoutParams(maxOf(1, dp(1)), dp(24)))
-      addView(toolbarButton("取消", primary = false) {
+      addView(toolbarButton(t("取消", "Cancel"), primary = false) {
         Log.i("ClearScreenLearning", "toolbar-cancel")
-        stop("已取消学习", resumeProcessing = true)
+        stop(t("已取消学习", "Learning canceled"), resumeProcessing = true)
       })
     }
     addOverlay(row, WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,
@@ -924,13 +925,13 @@ internal class ClearScreenAdLearning(
     text = title; textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
     setPadding(dp(14), dp(12), dp(14), dp(12)); minHeight = dp(48)
     contentDescription = title
-    setOnClickListener { runCatching(action).onFailure { stop("学习暂不可用") } }
+    setOnClickListener { runCatching(action).onFailure { stop(t("学习暂不可用", "Ad learning is unavailable")) } }
   }
 
   private fun selectControl() {
     Log.i("ClearScreenLearning", "toolbar-select")
     if (!active) return
-    if (blocksReplay) { toast("正在处理，请稍候"); return }
+    if (blocksReplay) { toast(t("正在处理，请稍候", "Processing. Please wait.")); return }
     if (preparingSelection) return
     val request = ++selectionGeneration
     backgroundReadBusy.cancelCurrent()
@@ -950,21 +951,21 @@ internal class ClearScreenAdLearning(
       val before = result.getOrNull()
       if (before == null) {
         Log.i("ClearScreenLearning", if (result.isFailure) "entry-failed" else "entry-unavailable")
-        toast(if (result.isFailure) readFailure(result) else "当前界面暂不可读取")
+        toast(if (result.isFailure) readFailure(result) else t("当前界面暂不可读取", "This screen can't be read right now"))
       } else if (before.markers.isEmpty()) {
         Log.i("ClearScreenLearning", "selector-no-markers")
-        toast("当前页面没有可识别的控件")
+        toast(t("当前页面没有可识别的控件", "No recognizable controls on this page"))
       } else showControlSelector(before)
     }) {
       settle()
       Log.i("ClearScreenLearning", "entry-busy")
-      toast("系统读取暂未响应，请稍后重试")
+      toast(t("系统读取暂未响应，请稍后重试", "System didn't respond. Please try again later."))
     }
   }
 
   private fun updateToolbarSelectionState() {
     toolbarSelectButton?.apply {
-      text = if (preparingSelection) "读取中" else "选择控件"
+      text = if (preparingSelection) t("读取中", "Reading…") else t("选择控件", "Select control")
       contentDescription = text
       isEnabled = !preparingSelection
       alpha = if (preparingSelection) 0.7f else 1f
@@ -980,7 +981,7 @@ internal class ClearScreenAdLearning(
     handler.postDelayed({
       if (token == generation && pending) {
         runCatching { confirmControl(chosen) }.onFailure {
-          clearPending(); toast("控件不可用，请重新选择")
+          clearPending(); toast(t("控件不可用，请重新选择", "Control unavailable. Please select again."))
         }
       }
     }, 100L)
@@ -995,7 +996,7 @@ internal class ClearScreenAdLearning(
     var displayed = before
     val actions = LinearLayout(service).apply {
       orientation = LinearLayout.HORIZONTAL; background = background()
-      addView(button("取消") {
+      addView(button(t("取消", "Cancel")) {
         if (active && selecting && !blocksReplay) {
           Log.i("ClearScreenLearning", "selector-cancel")
           selectionGeneration++; selecting = false; selectionWindowId = null
@@ -1048,7 +1049,7 @@ internal class ClearScreenAdLearning(
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
           if (readingSelection) {
             ignoringGesture = true
-            showStatus("正在识别，请稍候")
+            showStatus(t("正在识别，请稍候", "Recognizing. Please wait."))
             return true
           }
           ignoringGesture = false
@@ -1065,25 +1066,25 @@ internal class ClearScreenAdLearning(
         if (event.pointerCount != 1 || event.actionMasked == MotionEvent.ACTION_CANCEL ||
           abs(event.rawX - downX) > dp(12) || abs(event.rawY - downY) > dp(12)) validTap = false
         if (event.actionMasked == MotionEvent.ACTION_UP) {
-          if (!validTap) { showStatus("请轻点关闭控件"); return true }
+          if (!validTap) { showStatus(t("请轻点关闭控件", "Tap the close control")); return true }
           validTap = false
           Log.i("ClearScreenLearning", "selector-tap")
           val x = event.rawX.toInt(); val y = event.rawY.toInt()
           val marker = markerAt(displayed.markers, x, y)
           if (marker == null) {
-            showStatus("请点击控件方框")
+            showStatus(t("请点击控件方框", "Tap a control box"))
             performClick()
             return true
           }
           if (!marker.selectable) {
-            showStatus("请选择可安全关闭的控件方框")
+            showStatus(t("请选择可安全关闭的控件方框", "Select a control box that is safe to close"))
             performClick()
             return true
           }
           val request = selectionRequest
           val selectedWindow = displayed
           readingSelection = true
-          showStatus("正在识别控件")
+          showStatus(t("正在识别控件", "Recognizing control"))
           if (!readAsync(work = { live ->
               frame(3000, 1000, 30, live, visibleOnly = true)?.use { current ->
                 val page = current.page
@@ -1108,18 +1109,18 @@ internal class ClearScreenAdLearning(
               outcome?.freshWindow?.let { refreshMarkers(it) }
               if (this@ClearScreenAdLearning.overlay !== this) return@readAsync
               showStatus(if (result.isFailure) readFailure(result) else when (outcome?.issue) {
-                PickIssue.UNAVAILABLE -> "无法读取当前页面"
-                PickIssue.WINDOW_CHANGED -> "已切换页面，请重新选择"
-                PickIssue.TARGET_MOVED -> "控件位置已更新，请重新点选"
-                PickIssue.BLOCKED -> "此处的控件不可选"
-                PickIssue.NO_TARGET -> "此处控件不可选"
-                PickIssue.AMBIGUOUS -> "附近有多个控件，请点准目标"
-                PickIssue.UNIDENTIFIABLE -> "未找到对应控件，请重试"
-                null -> "未找到可点击控件"
+                PickIssue.UNAVAILABLE -> t("无法读取当前页面", "Can't read the current screen")
+                PickIssue.WINDOW_CHANGED -> t("已切换页面，请重新选择", "The page changed. Please select again.")
+                PickIssue.TARGET_MOVED -> t("控件位置已更新，请重新点选", "The control moved. Please tap it again.")
+                PickIssue.BLOCKED -> t("此处的控件不可选", "The control here can't be selected")
+                PickIssue.NO_TARGET -> t("此处控件不可选", "This control can't be selected")
+                PickIssue.AMBIGUOUS -> t("附近有多个控件，请点准目标", "Several controls are nearby. Tap the target precisely.")
+                PickIssue.UNIDENTIFIABLE -> t("未找到对应控件，请重试", "Control not found. Please try again.")
+                null -> t("未找到可点击控件", "No clickable control found")
               })
             }) {
             readingSelection = false
-            showStatus("上一轮读取尚未结束")
+            showStatus(t("上一轮读取尚未结束", "The previous read hasn't finished yet"))
           }
           performClick()
         }
@@ -1137,7 +1138,7 @@ internal class ClearScreenAdLearning(
         return super.dispatchKeyEvent(event)
       }
     }.apply {
-      contentDescription = "选择关闭控件"
+      contentDescription = t("选择关闭控件", "Select close control")
       isClickable = true; isFocusableInTouchMode = true
       setBackgroundColor(Color.argb(18, 12, 119, 224))
       addView(actions, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -1156,7 +1157,7 @@ internal class ClearScreenAdLearning(
       gravity = Gravity.TOP or Gravity.START
       softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
         WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-      setTitle("净屏控件选择")
+      setTitle(t("净屏控件选择", "ClearScreen control selection"))
       if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode =
         WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
       if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
@@ -1164,7 +1165,7 @@ internal class ClearScreenAdLearning(
     if (overlay === container) selectionRefresh = { next -> container.refreshMarkers(next) }
     handler.post { if (active && selecting && allowed() && !blocksReplay) resumeScan() }
     container.requestFocus()
-    toast("点击蓝色关闭控件方框")
+    toast(t("点击蓝色关闭控件方框", "Tap the blue close-control box"))
   }
 
   private fun confirmControl(chosen: Selection) {
@@ -1185,14 +1186,14 @@ internal class ClearScreenAdLearning(
       val clicked = result.getOrNull()
       if (clicked == null) {
         clearPending()
-        toast(if (result.isFailure) readFailure(result) else "控件已变化或不可点击，请重新选择")
+        toast(if (result.isFailure) readFailure(result) else t("控件已变化或不可点击，请重新选择", "The control changed or isn't clickable. Please select again."))
       } else {
         trackedNode = clicked.node
         verifyLearning(clicked.page, chosen.selector, nodeLimit = 3000, childLimit = 1000, depthLimit = 30,
           reopenOnFailure = false)
       }
     }) {
-      clearPending(); toast("正在读取控件，请稍候")
+      clearPending(); toast(t("正在读取控件，请稍候", "Reading controls. Please wait."))
     }
   }
 
@@ -1263,14 +1264,14 @@ internal class ClearScreenAdLearning(
         if (runCatching { store.saveLearnedAdRule(rule) }.getOrDefault(false)) {
           // Keep the learning session and toolbar open so the user can learn
           // additional controls. Resume normal scanning after this attempt.
-          toast("已学会关闭")
+          toast(t("已学会关闭", "Learned how to close it"))
           handler.post { if (active && allowed() && !pending) resumeScan() }
         } else {
-          message = "学习规则保存失败"
+          message = t("学习规则保存失败", "Couldn't save the learned rule")
           toast(message)
         }
       } else {
-        toast("未确认控件关闭，请重新选择")
+        toast(t("未确认控件关闭，请重新选择", "Couldn't confirm the control closed. Please select again."))
         if (reopenOnFailure) reopenControlSelection()
       }
     }
@@ -1281,7 +1282,7 @@ internal class ClearScreenAdLearning(
     val token = generation
     handler.postDelayed({
       if (generation == token && active && allowed() && !pending && !selecting) {
-        runCatching { selectControl() }.onFailure { toast("控件读取失败") }
+        runCatching { selectControl() }.onFailure { toast(t("控件读取失败", "Couldn't read controls")) }
       }
     }, 120L)
   }
@@ -1498,7 +1499,7 @@ internal class ClearScreenAdLearning(
     currentToast = Toast.makeText(service, text, Toast.LENGTH_SHORT).also { it.show() }
   }
   private fun readFailure(result: Result<*>) =
-    if (result.exceptionOrNull() is TimeoutException) "控件读取超时，请重试" else "控件读取失败，请重试"
+    if (result.exceptionOrNull() is TimeoutException) t("控件读取超时，请重试", "Control read timed out. Please try again.") else t("控件读取失败，请重试", "Couldn't read controls. Please try again.")
   private fun background() = GradientDrawable().apply { setColor(Color.rgb(12, 119, 224)); cornerRadius = dp(24).toFloat() }
   /** Called on the service thread so an injected ad tap reaches the application. */
   internal fun passThroughSelectionGesture(): () -> Unit {
@@ -1522,7 +1523,7 @@ internal class ClearScreenAdLearning(
       overlay = view
       captureSelectorOverlayId(view)
       handler.post { if (overlay === view) captureSelectorOverlayId(view) }
-    } catch (_: Exception) { stop("学习浮层不可用") }
+    } catch (_: Exception) { stop(t("学习浮层不可用", "Learning overlay unavailable")) }
   }
   private fun captureSelectorOverlayId(view: View) {
     if (!selecting || overlay !== view) return

@@ -1,11 +1,14 @@
 import React from 'react';
-import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { AppItem, LogItem } from '../data';
 import { AppIcon, Background, Card } from '../components/UI';
 import { BottomNav, useBottomNavMetrics } from '../components/BottomNav';
 import { C } from '../theme';
+import { translateText } from '../i18nCore';
+import { useLanguage } from '../i18n';
 import { LOGO, SPLASH_BACKGROUND, FONT_TAGLINE, HOME_PAUSE, HOME_PLAY, HOME_HISTORY, HOME_SCAN, HOME_REFERENCE_SHIELD_WORKING, HOME_REFERENCE_SHIELD_PAUSED } from '../assets';
 
 type MainTab='home'|'apps'|'settings';
@@ -26,11 +29,12 @@ const STATUS_TONE:Record<HomeStatus,StatusTone>={
 
 /** Home-only brand row with a single-line tagline, matching the supplied design. */
 function HomeBrandHeader(){
+ const language=useLanguage();
  return <View style={s.brandRow}>
   <Image source={LOGO} resizeMode="contain" style={s.brandLogo}/>
   <View style={s.brandText}>
    <Text style={s.brandTitle}>净屏</Text>
-   <Text style={s.brandEnglish}>Clear<Text style={{color:C.teal}}>Screen</Text></Text>
+   {language==='zh'?<Text style={s.brandEnglish}>Clear<Text style={{color:C.teal}}>Screen</Text></Text>:null}
   </View>
   <Text style={s.brandTagline} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>净化屏幕 畅享生活</Text>
  </View>;
@@ -83,7 +87,7 @@ export default function HomeScreen({master,onAction,onTab,onEnableAccessibility,
      <Text style={s.statusTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{statusTitle[state]}</Text>
      {state==='working'?<Text style={s.statusHint} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>自动关闭广告与弹窗</Text>:null}
     </View>
-    {onLearn?<Pressable accessibilityRole="button" accessibilityLabel={learning?'取消学习关闭':'学习关闭'} onPress={onLearn} style={({pressed})=>[s.learnButton,learning&&s.learnActive,pressed&&s.learnPressed]}>
+    {onLearn?<Pressable accessibilityRole="button" accessibilityLabel={translateText(learning?'取消学习关闭':'学习关闭')} onPress={onLearn} style={({pressed})=>[s.learnButton,learning&&s.learnActive,pressed&&s.learnPressed]}>
       {learning?<Ionicons name="stop-circle-outline" size={24} color={C.blue}/>:<Image source={HOME_SCAN} resizeMode="contain" style={s.scanIcon}/>}
       <Text style={s.learnLabel}>{learning?'学习中':'学习关闭'}</Text>
     </Pressable>:null}
@@ -91,7 +95,7 @@ export default function HomeScreen({master,onAction,onTab,onEnableAccessibility,
    {action?<StatusActionButton title={action} icon={state==='working'?'pause':state==='paused'?'play':'chevron-forward'} art={state==='working'?HOME_PAUSE:state==='paused'?HOME_PLAY:undefined} onPress={primaryAction}/>:null}
   </Card>
   <Card style={[s.block,s.recentBlock]}>
-   <View style={s.blockHead}><Image source={HOME_HISTORY} resizeMode="contain" style={s.blockIcon}/><Text style={s.blockTitle}>最近记录</Text><Pressable accessibilityRole="button" accessibilityLabel="查看更多处理记录" onPress={onRecords} style={s.viewAllButton}><Text style={s.linkText}>更多</Text><Ionicons name="chevron-forward" size={16} color={C.blue}/></Pressable></View>
+   <View style={s.blockHead}><Image source={HOME_HISTORY} resizeMode="contain" style={s.blockIcon}/><Text style={s.blockTitle}>最近记录</Text><Pressable accessibilityRole="button" accessibilityLabel={translateText('查看更多处理记录')} onPress={onRecords} style={s.viewAllButton}><Text style={s.linkText}>更多</Text><Ionicons name="chevron-forward" size={16} color={C.blue}/></Pressable></View>
    {recent.length?recent.map((log,index)=>{
     const app=apps.find(item=>item.id===log.appId);
     const result=log.type==='fail'?'处理失败':log.result==='success'?'已执行跳过':'处理记录';
@@ -136,7 +140,7 @@ const s=StyleSheet.create({
 });
 
 function StatusActionButton({title,icon,art,onPress}:{title:string;icon:keyof typeof Ionicons.glyphMap;art?:ImageSourcePropType;onPress:()=>void}){
- return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({pressed})=>[s.actionButton,pressed&&s.actionPressed]}>
+ return <Pressable accessibilityRole="button" accessibilityLabel={translateText(title)} onPress={onPress} style={({pressed})=>[s.actionButton,pressed&&s.actionPressed]}>
   <LinearGradient colors={['#0B78F2','#12C2C8']} start={{x:0,y:0}} end={{x:1,y:0}} style={s.actionGradient}>
    <View style={s.actionContent}>
     {art?<Image source={art} resizeMode="contain" style={s.actionArt}/>:<View style={s.actionIcon}><Ionicons name={icon} size={18} color="#FFFFFF"/></View>}

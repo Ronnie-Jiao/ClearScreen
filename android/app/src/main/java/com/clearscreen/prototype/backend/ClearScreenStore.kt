@@ -222,7 +222,7 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
     preferences.edit().putBoolean(key, enabled).apply()
   }
 
-  /** Restore behavior preferences while preserving app rules, history, consent, and retention. */
+  /** Restore behavior preferences while preserving app rules, history, consent, retention, and language. */
   fun restoreDefaultPreferences() = synchronized(lock) {
     check(preferences.edit()
       .putBoolean(KEY_MASTER_ENABLED, false)
@@ -247,6 +247,17 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
     require(days in LOG_RETENTION_OPTIONS) { "Unsupported log retention: $days" }
     preferences.edit().putInt(KEY_LOG_RETENTION_DAYS, days).apply()
     pruneExpiredEventsLocked(readEventsLocked())
+  }
+
+  fun getAppLanguage(): String =
+    preferences.getString(KEY_APP_LANGUAGE, LANGUAGE_ZH)
+      ?.takeIf { it == LANGUAGE_EN }
+      ?: LANGUAGE_ZH
+
+  fun setAppLanguage(language: String) = synchronized(lock) {
+    preferences.edit()
+      .putString(KEY_APP_LANGUAGE, if (language == LANGUAGE_EN) LANGUAGE_EN else LANGUAGE_ZH)
+      .apply()
   }
 
   /**
@@ -405,6 +416,9 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
     private const val KEY_VENDOR_STARTUP_GUIDE_CONFIRMED = "vendorStartupGuideConfirmed"
     private const val KEY_QUICK_COMPONENTS_GUIDE_SEEN = "quickComponentsGuideSeen"
     private const val KEY_ADB_GUIDE_SEEN = "adbGuideSeen"
+    private const val KEY_APP_LANGUAGE = "appLanguage"
+    const val LANGUAGE_ZH = "zh"
+    const val LANGUAGE_EN = "en"
     const val DEFAULT_LOG_RETENTION_DAYS = 7
     private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
     private const val MAX_EVENTS = 5000
@@ -427,5 +441,11 @@ class ClearScreenStore internal constructor(private val preferences: SharedPrefe
       "adsrvr.org",
       "adservice.google.com",
     )
+
+    /** Reads the saved UI language without constructing a full store. */
+    fun readAppLanguage(context: Context): String =
+      openPreferences(context).getString(KEY_APP_LANGUAGE, LANGUAGE_ZH)
+        ?.takeIf { it == LANGUAGE_EN }
+        ?: LANGUAGE_ZH
   }
 }

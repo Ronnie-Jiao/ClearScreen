@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { AppItem, LogItem } from '../data';
 import { AppIcon, Background, Card, PrimaryButton, TopBar } from '../components/UI';
 import { C, COMPACT_UI } from '../theme';

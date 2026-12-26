@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import {AppItem} from '../data';
 import {AppIcon, Background, Card, TopBar} from '../components/UI';
 import {ClearScreenNative} from '../native/ClearScreenNative';

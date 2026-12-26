@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { Background, Card, Chevron, Toggle, TopBar } from '../components/UI';
 import { useAppAlert } from '../components/AppDialog';
 import { ClearScreenNative, type UiCleanupTarget } from '../native/ClearScreenNative';
 import { C, COMPACT_UI } from '../theme';
+import { t, translateText } from '../i18nCore';
 
 const accessHint = (message: string) => {
   if (message.includes('配对')) return '还没和这台手机连上，请在「服务与权限」中打开「系统设置权限」。';
@@ -29,7 +31,7 @@ function StatusPill({ status, busy, title, onPress }: {
 }) {
   const pillTone = status === 'set' ? s.pillSet : status === 'unknown' ? s.pillUnknown : s.pillToSet;
   const textTone = status === 'set' ? s.pillTextSet : status === 'unknown' ? s.pillTextUnknown : s.pillTextToSet;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${title}，${STATUS_LABEL[status]}`}
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('{title}，{status}', { title: translateText(title), status: t(STATUS_LABEL[status]) })}
     accessibilityState={{ disabled: busy }} disabled={busy} onPress={onPress}
     style={({ pressed }) => [s.pill, pillTone, pressed && s.pillPressed, busy && s.pillBusy]}>
     <Text style={[s.pillText, textTone]}>{STATUS_LABEL[status]}</Text>
@@ -219,7 +221,7 @@ export default function SystemRecommendScreen({
   const renderTarget = (target: UiCleanupTarget) => (
     <Card compact key={target.id} style={s.card}>
       <View style={s.row}>
-        <Pressable accessibilityRole="button" accessibilityHint={`打开「${target.title}」的系统设置页`}
+        <Pressable accessibilityRole="button" accessibilityHint={t('打开「{title}」的系统设置页', { title: translateText(target.title) })}
           onPress={() => openTargetSettings(target)} style={s.rowText}>
           <Text style={s.rowTitle}>{target.title}<Text style={s.rowJump}> ›</Text></Text>
         </Pressable>

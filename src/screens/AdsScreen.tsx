@@ -1,9 +1,12 @@
 import React from 'react';
-import { Image, ImageSourcePropType, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Background, Chevron } from '../components/UI';
 import { BottomNav, useBottomNavMetrics } from '../components/BottomNav';
 import { C } from '../theme';
+import { translateText } from '../i18nCore';
+import { useLanguage } from '../i18n';
 import { LOGO, SPLASH_BACKGROUND, ADS_APP_MANAGEMENT, ADS_SYSTEM_RECOMMEND, ADS_APP_NOTIFICATIONS, ADS_MARKETING_NOTIFICATIONS, ADS_LEARNED_CLOSE, ADS_SHIELD } from '../assets';
 
 type MainTab='home'|'apps'|'settings';
@@ -14,19 +17,20 @@ const ADS_WALLPAPER=SPLASH_BACKGROUND;
 
 /** Ads-only brand row: logo, divider, bilingual page title and the holographic shield. */
 function AdsBrandHeader(){
+ const language=useLanguage();
  return <View style={s.brandRow}>
   <Image source={LOGO} resizeMode="contain" style={s.brandLogo}/>
   <View style={s.brandDivider}/>
   <View style={s.brandText}>
    <Text style={s.brandTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>广告管理</Text>
-   <Text style={s.brandEnglish} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Ad <Text style={{color:C.teal}}>Management</Text></Text>
+   {language==='zh'?<Text style={s.brandEnglish} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>Ad <Text style={{color:C.teal}}>Management</Text></Text>:null}
   </View>
   <Image source={ADS_SHIELD} resizeMode="contain" style={s.brandShield}/>
  </View>;
 }
 
 function AdEntryCard({title,icon,onPress}:{title:string;icon:ImageSourcePropType;onPress:()=>void}){
- return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({pressed})=>[s.card,pressed&&s.cardPressed]}>
+ return <Pressable accessibilityRole="button" accessibilityLabel={translateText(title)} onPress={onPress} style={({pressed})=>[s.card,pressed&&s.cardPressed]}>
   <LinearGradient colors={['rgba(255,255,255,0.93)','rgba(230,244,255,0.76)']} start={{x:0,y:0}} end={{x:1,y:1}} style={s.cardInner}>
    <Image source={icon} resizeMode="contain" style={s.cardIcon}/>
    <View pointerEvents="none" style={s.cardDivider}/>

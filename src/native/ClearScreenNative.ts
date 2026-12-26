@@ -137,6 +137,7 @@ export type BackendSnapshot = {
     closePopupAds: boolean;
     closeFeedAds: boolean;
     logRetentionDays: number;
+    language: 'zh' | 'en';
   };
   versionName: string;
 };
@@ -234,6 +235,7 @@ function fallbackSnapshot(): BackendSnapshot {
       closePopupAds: true,
       closeFeedAds: true,
       logRetentionDays: 7,
+      language: 'zh',
     },
     versionName: 'unknown',
   };
@@ -302,6 +304,7 @@ export function normalizeSnapshot(raw: any): BackendSnapshot {
       logRetentionDays: [0, 1, 7, 30].includes(Number(raw.settings?.logRetentionDays))
         ? Number(raw.settings.logRetentionDays)
         : 7,
+      language: raw.settings?.language === 'en' ? 'en' : 'zh',
     },
     versionName: String(raw.versionName || 'unknown'),
   };
@@ -309,6 +312,16 @@ export function normalizeSnapshot(raw: any): BackendSnapshot {
 
 export const ClearScreenNative = {
   available: Boolean(native),
+  getAppLanguage: async (): Promise<'zh' | 'en'> => {
+    if (typeof native?.getAppLanguage !== 'function') return 'zh';
+    const value = await withNativeTimeout<string>(native.getAppLanguage(), 3000, '语言设置读取超时，请重试');
+    return value === 'en' ? 'en' : 'zh';
+  },
+  setAppLanguage: async (language: 'zh' | 'en'): Promise<'zh' | 'en'> => {
+    if (typeof native?.setAppLanguage !== 'function') return language;
+    const value = await withNativeTimeout<string>(native.setAppLanguage(language), 6000, '语言设置保存超时，请重试');
+    return value === 'en' ? 'en' : 'zh';
+  },
   getAdLearningState: async (): Promise<AdLearningState> => {
     if (!native?.getAdLearningState) return {active:false,count:0,message:'',records:[]};
     const state = await withNativeTimeout<any>(native.getAdLearningState(), 4000, '学习状态读取超时，请重试');

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { useAppAlert } from '../components/AppDialog';
 import { Background, Card, Toggle, TopBar } from '../components/UI';
 import { ClearScreenNative, type CleanupAccess, type CleanupTarget } from '../native/ClearScreenNative';
 import { C, COMPACT_UI } from '../theme';
+import { t } from '../i18nCore';
 
 const CHECK_TIMEOUT_MS = 30_000;
 const ACCESS_TIMEOUT_MS = 8_000;
@@ -221,7 +223,7 @@ export default function QuickComponentsScreen({ onBack }: { onBack: () => void }
       <ScrollView contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
         <TopBar compact title="快应用与系统广告组件" onBack={onBack} />
         {targetsScanned && targets.length ? (
-          <Text style={s.result}>已检查 {targets.length} 个目标，确认安装 {presentCount} 个，其中 {blockedCount} 个已停用。</Text>
+          <Text style={s.result}>{t('已检查 {checked} 个目标，确认安装 {installed} 个，其中 {disabled} 个已停用。', { checked: targets.length, installed: presentCount, disabled: blockedCount })}</Text>
         ) : null}
         {rows()}
       </ScrollView>

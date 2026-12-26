@@ -1,9 +1,11 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { AppItem, LearnedCloseRecord } from '../data';
 import { AppIcon, Background, Card, TopBar } from '../components/UI';
 import { C, COMPACT_UI } from '../theme';
+import { translateText } from '../i18nCore';
 
 function recordTime(value: number) {
   if (!Number.isFinite(value) || value <= 0) return '时间未知';
@@ -26,7 +28,7 @@ export function LearnedCloseRow({record, apps, onDelete, compact=false, last=fal
       {record.screenshotSubtitle && !compact ? <Text style={s.copy} numberOfLines={1}>{record.screenshotSubtitle}</Text> : null}
       <Text style={s.time}>{recordTime(record.timestamp)}{record.needsRelearn ? ' · 需重新学习' : ''}</Text>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`删除${name}的自定义关闭记录`} onPress={() => onDelete(record)} style={s.deleteButton} hitSlop={5}>
+    <Pressable accessibilityRole="button" accessibilityLabel={translateText(`删除${name}的自定义关闭记录`)} onPress={() => onDelete(record)} style={s.deleteButton} hitSlop={5}>
       <Ionicons name="trash-outline" size={20} color={C.red}/>
     </Pressable>
   </View>;

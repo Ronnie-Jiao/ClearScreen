@@ -34,9 +34,10 @@ class ClearScreenRuntimeService : Service() {
     // Promote before performing settings reads; a stale start is stopped below.
     foregroundStarted = runCatching {
       val manager = getSystemService(NotificationManager::class.java)
+      val localized = ClearScreenLocalization.localizedContext(this)
       if (Build.VERSION.SDK_INT >= 26) {
         manager.createNotificationChannel(NotificationChannel(
-          CHANNEL_ID, getString(R.string.runtime_channel_name), NotificationManager.IMPORTANCE_LOW,
+          CHANNEL_ID, localized.getString(R.string.runtime_channel_name), NotificationManager.IMPORTANCE_LOW,
         ).apply { setShowBadge(false) })
       }
       if (Build.VERSION.SDK_INT >= 34) {
@@ -65,6 +66,13 @@ class ClearScreenRuntimeService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
+    // Language changes reuse this path to recreate the channel name and notification text.
+    if (Build.VERSION.SDK_INT >= 26) runCatching {
+      val localized = ClearScreenLocalization.localizedContext(this)
+      getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(
+        CHANNEL_ID, localized.getString(R.string.runtime_channel_name), NotificationManager.IMPORTANCE_LOW,
+      ).apply { setShowBadge(false) })
+    }
     refresh()
     // Android can recreate the notification host after ordinary process reclamation.
     // Only the system binds AccessibilityService; this is not a substitute for it.
@@ -90,13 +98,14 @@ class ClearScreenRuntimeService : Service() {
   }
 
   private fun notification(): Notification {
+    val localized = ClearScreenLocalization.localizedContext(this)
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID)
-      else { @Suppress("DEPRECATION") Notification.Builder(this) }
+    val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(localized, CHANNEL_ID)
+      else { @Suppress("DEPRECATION") Notification.Builder(localized) }
     return builder.setSmallIcon(R.drawable.ic_runtime_status)
-      .setContentTitle(getString(R.string.runtime_notification_title))
-      .setContentText(getString(if (ClearScreenAccessibilityService.running)
+      .setContentTitle(localized.getString(R.string.runtime_notification_title))
+      .setContentText(localized.getString(if (ClearScreenAccessibilityService.running)
         R.string.runtime_notification_active else R.string.runtime_notification_connecting))
       .setContentIntent(open)
       .setCategory(Notification.CATEGORY_SERVICE)

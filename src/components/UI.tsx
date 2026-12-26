@@ -1,8 +1,11 @@
 import React, { useContext, useEffect, useRef } from 'react';
-import { Animated, Easing, Image, ImageBackground, ImageResizeMode, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, ImageBackground, ImageResizeMode, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { C, COMPACT_UI, R } from '../theme';
+import { translateText } from '../i18nCore';
+import { useLanguage } from '../i18n';
 import { LOGO, UI_BACKGROUND, FONT_TAGLINE } from '../assets';
 import { ScreenInsetsContext, SCREEN_TOP_GAP } from './ScreenInsets';
 
@@ -33,7 +36,7 @@ function useSwitchMotion(value:boolean,unknown:boolean,compact:boolean){
 
 export function Toggle({value,onChange,compact=false,unknown=false,accessibilityLabel}:{value:boolean;onChange?:()=>void;compact?:boolean;unknown?:boolean;accessibilityLabel?:string}){
  const {progress,travel,trackColor}=useSwitchMotion(value,unknown,compact);
- return <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityState={{checked:value}} accessibilityValue={unknown?{text:'未知'}:undefined} hitSlop={compact?{top:11,bottom:11,left:3,right:3}:undefined} onPress={onChange}>
+ return <Pressable accessibilityRole="switch" accessibilityLabel={typeof accessibilityLabel==='string'?translateText(accessibilityLabel):accessibilityLabel} accessibilityState={{checked:value}} accessibilityValue={unknown?{text:translateText('未知')}:undefined} hitSlop={compact?{top:11,bottom:11,left:3,right:3}:undefined} onPress={onChange}>
   <Animated.View style={[styles.toggle,compact&&styles.toggleCompact,unknown&&styles.toggleUnknown,{backgroundColor:trackColor}]}>
    <Animated.View style={[styles.knob,compact&&styles.knobCompact,unknown&&styles.knobUnknown,{transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[0,travel]})}]}]}/>
   </Animated.View>
@@ -65,9 +68,10 @@ export function SquareIcon({symbol,iconName,tone='blue',size=52}:{symbol:string;
 }
 
 export function BrandHeader({title='净屏',tagline=false,action,compact=false,smallText=false}:{title?:string;tagline?:boolean;action?:React.ReactNode;compact?:boolean;smallText?:boolean}){
+  const language=useLanguage();
   return <View style={[styles.brandRow,compact&&styles.brandRowCompact]}>
     <Image source={LOGO} style={[styles.brandLogo,compact&&styles.brandLogoCompact]}/>
-    <View style={{flex:1}}><Text style={[styles.brandTitle,compact&&styles.brandTitleCompact,smallText&&styles.brandTitleSmall]}>{title}</Text><Text style={[styles.brandEnglish,compact&&styles.brandEnglishCompact,smallText&&styles.brandEnglishSmall]}>Clear<Text style={{color:C.teal}}>Screen</Text></Text></View>
+    <View style={{flex:1}}><Text style={[styles.brandTitle,compact&&styles.brandTitleCompact,smallText&&styles.brandTitleSmall]}>{title}</Text>{language==='zh'?<Text style={[styles.brandEnglish,compact&&styles.brandEnglishCompact,smallText&&styles.brandEnglishSmall]}>Clear<Text style={{color:C.teal}}>Screen</Text></Text>:null}</View>
     {action}
     {tagline?<Text style={styles.tagline}>净化屏幕{`\n`}畅享生活</Text>:null}
   </View>;

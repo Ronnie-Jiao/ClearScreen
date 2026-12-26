@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image, ImageSourcePropType, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, ImageSourcePropType, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { Background, Card, SwitchIndicator, TopBar } from '../components/UI';
 import { useAppAlert } from '../components/AppDialog';
 import { ClearScreenNative, type AdbAccessStatus, type BackendPermissions } from '../native/ClearScreenNative';
 import { C, COMPACT_UI } from '../theme';
+import { t, translateText } from '../i18nCore';
 import { PERM_AUTO_SKIP, PERM_STARTUP, PERM_BACKGROUND, PERM_BATTERY, PERM_SYSTEM_SETTINGS } from '../assets';
 
 type PermissionState=Pick<BackendPermissions,'skipRunning'|'accessibilityHealth'|'accessibilitySettingEnabled'|'isVivoFamily'|'vendorStartupSettingsAvailable'|'batteryOptimizationIgnored'|'backgroundRestricted'|'startupAllowed'|'startupManagement'|'backgroundAllowed'>;
@@ -213,7 +215,7 @@ export default function ServicePermissionsScreen({permissions,checking=false,ver
   </>;
   const switchRow=(title:string,enabled:boolean,onPress:()=>void,disabled=false,stateText=enabled?'已开启':'已关闭',showState=false,pending=false,footer?:React.ReactNode)=>(
     <Card compact style={s.rowCard}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${title}，${stateText}`} accessibilityState={{disabled,busy:pending}} disabled={disabled} onPress={onPress}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('{title}，{state}', { title: translateText(title), state: t(stateText) })} accessibilityState={{disabled,busy:pending}} disabled={disabled} onPress={onPress}
         style={s.row}>
         {rowLead(title)}
         <Text style={s.rowTitle}>{title}</Text>
@@ -229,7 +231,7 @@ export default function ServicePermissionsScreen({permissions,checking=false,ver
         {rowLead(title)}
         <Text style={s.rowTitle}>{title}</Text>
         {pending?<ActivityIndicator size="small" color={C.blue} style={s.pending}/>:<Text style={s.pendingState}>{stateText}</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel={`${title}设置`} onPress={onPress} hitSlop={8} style={s.settingsButton}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('{title}设置', { title: translateText(title) })} onPress={onPress} hitSlop={8} style={s.settingsButton}>
           <Text style={s.retryText}>设置</Text>
         </Pressable>
       </View>
@@ -256,7 +258,7 @@ export default function ServicePermissionsScreen({permissions,checking=false,ver
       (!adbStatus&&!adbReadFailed)||!!adbBusy||(!!adbConnecting&&!autoRunning),adbStateText,!adbStatus&&adbReadFailed,adbPending,
       adbFailed?<View style={s.failBox}>
         <Text style={s.failText}>{adbFailText||'连接没有完成'}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="去设置" onPress={()=>{void openAdbSettings()}} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel={translateText('去设置')} onPress={()=>{void openAdbSettings()}} hitSlop={8}>
           <Text style={s.retryText}>去设置</Text>
         </Pressable>
       </View>:null):null}

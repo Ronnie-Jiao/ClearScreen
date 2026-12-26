@@ -32,7 +32,15 @@ internal class ClearScreenSettingsNavigator(private val context: Context) {
     if (tryOpen(candidates, systemOnly = true)) return
     if (!tryOpen(appSettingsFallbacks(), systemOnly = true)) throw ActivityNotFoundException("No available system settings screen")
     Handler(Looper.getMainLooper()).post {
-      Toast.makeText(context, "未找到${title}专用页面，已打开通用设置", Toast.LENGTH_LONG).show()
+      Toast.makeText(
+        context,
+        ClearScreenLocalization.t(
+          context,
+          "未找到${title}专用页面，已打开通用设置",
+          "No dedicated ${ClearScreenLocalization.pageTitle(context, title)} page found; opened general settings",
+        ),
+        Toast.LENGTH_LONG,
+      ).show()
     }
   }
 
@@ -229,7 +237,7 @@ internal class ClearScreenSettingsNavigator(private val context: Context) {
   }
 
   private fun notifySettingsFallback(message: String) {
-    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    Toast.makeText(context, ClearScreenLocalization.localize(context, message), Toast.LENGTH_LONG).show()
   }
 
   private fun openAppDetailsOrThrow(notice: String) {

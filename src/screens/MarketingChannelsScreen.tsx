@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppItem } from '../data';
@@ -8,6 +9,7 @@ import { Background, Card, Toggle, TopBar } from '../components/UI';
 import { ADS_MARKETING_NOTIFICATIONS } from '../assets';
 import { ClearScreenNative, type MarketingChannel, type NotificationAccessStatus } from '../native/ClearScreenNative';
 import { C, COMPACT_UI } from '../theme';
+import { t, translateText } from '../i18nCore';
 
 type ScanMode = 'full' | 'observed';
 
@@ -124,7 +126,7 @@ export default function MarketingChannelsScreen({ apps, onBack, onOpenServicePer
           <Ionicons name="information-circle" size={18} color={C.blue} style={s.noteIcon}/>
           <Text style={s.note}>未连接服务时只列出正在发通知或刚发生变更的渠道，结果不完整；连接后可读取完整清单。</Text>
         </View> : null}
-        {observed ? <Pressable accessibilityRole="button" accessibilityLabel="去服务与权限连接" disabled={!!busy}
+        {observed ? <Pressable accessibilityRole="button" accessibilityLabel={translateText('去服务与权限连接')} disabled={!!busy}
           onPress={onOpenServicePermissions} style={({ pressed }) => [s.actionButton, pressed && s.actionPressed]}>
           <LinearGradient colors={['#0B78F2', '#12C2C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.actionGradient}>
             <Text style={s.action}>去连接补全</Text>
@@ -145,12 +147,12 @@ export default function MarketingChannelsScreen({ apps, onBack, onOpenServicePer
             const title = channelName ? `${channelName} · ${appName}` : `${appName} · 营销渠道`;
             const meta = mode === 'full' ? channel.group?.trim() : '';
             return <View key={`${channel.packageName}:${channel.id}`} style={s.row}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`打开${title}通知设置`}
+              <Pressable accessibilityRole="button" accessibilityLabel={t('打开{title}通知设置', { title: translateText(title) })}
                 disabled={!!busy} onPress={() => { void openChannelSettings(channel) }} style={s.rowText}>
                 <Text style={s.rowTitle}>{title}</Text>{meta ? <Text numberOfLines={1} style={s.rowStatus}>{meta}</Text> : null}
               </Pressable>
               <Toggle compact value={channel.state === 'on'} unknown={channel.state === 'unknown'}
-                accessibilityLabel={`${title}，${stateLabel}；点按打开系统通知设置`}
+                accessibilityLabel={t('{title}，{state}；点按打开系统通知设置', { title: translateText(title), state: t(stateLabel) })}
                 onChange={() => { void openChannelSettings(channel) }} />
             </View>;
           })}

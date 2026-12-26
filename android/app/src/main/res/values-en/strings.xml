@@ -1,0 +1,10 @@
+<resources>
+  <string name="app_name">ClearScreen</string>
+  <string name="runtime_channel_name">Background service</string>
+  <string name="runtime_notification_title">ClearScreen background service</string>
+  <string name="runtime_notification_active">Auto-skip ads is on</string>
+  <string name="runtime_notification_connecting">Waiting for the ad-skip service to connect</string>
+  <string name="accessibility_service_description">Identifies ad-skip and close controls in apps enabled by the user, and assists with matching system ad settings only when the user chooses to act. On Android 11 and later, on-device screenshot OCR can assist recognition; screenshots are processed in device memory only and are never saved or uploaded.</string>
+  <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
+  <string name="expo_splash_screen_status_bar_translucent" translatable="false">false</string>
+</resources>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
 import { Background } from '../components/UI';
 import { C } from '../theme';
 import { LOGO, SPLASH_BACKGROUND, FONT_TAGLINE } from '../assets';

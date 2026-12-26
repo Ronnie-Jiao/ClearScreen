@@ -1,23 +1,14 @@
 import React, { useState } from 'react';
-import {
- ActivityIndicator,
- Keyboard,
- Image,
- Linking,
- Platform,
- Pressable,
- ScrollView,
- StyleSheet,
- Text,
- TextInput,
- View,
-} from 'react-native';
+import { ActivityIndicator, Keyboard, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Background, Card, Chevron, TopBar } from '../components/UI';
 import { AppDialog, type DialogButton } from '../components/AppDialog';
 import { LOGO } from '../assets';
 import { C, COMPACT_UI } from '../theme';
+import { useLanguage } from '../i18n';
+import { translateText } from '../i18nCore';
 
 export type SettingsSection='privacyData'|'helpFeedback'|'about';
 export type HelpDestination='home'|'apps'|'appManagement'|'servicePermissions'|'systemRecommend'|'appNotifications'|'marketingChannels'|'learnedRecords'|'records'|'privacyData';
@@ -93,12 +84,16 @@ export default function SettingsDetailScreen({section,logRetentionDays,versionNa
  onHelpSearchInputChange?:(value:string)=>void;
  onHelpSearchSubmit?:(value:string)=>void;
 }){
+ const language=useLanguage();
  const [updateOpen,setUpdateOpen]=useState(false);
  const [updateState,setUpdateState]=useState<UpdateState>('checking');
  const [release,setRelease]=useState<GitHubRelease|null>(null);
  const [releaseError,setReleaseError]=useState(false);
  const [githubErrorOpen,setGithubErrorOpen]=useState(false);
- const helpItems=Platform.OS==='android'?ANDROID_HELP:Platform.OS==='ios'?IOS_HELP:OTHER_PLATFORM_HELP;
+ const baseHelpItems=Platform.OS==='android'?ANDROID_HELP:Platform.OS==='ios'?IOS_HELP:OTHER_PLATFORM_HELP;
+ const helpItems=language==='en'
+  ?baseHelpItems.map(item=>({...item,title:translateText(item.title),body:translateText(item.body),keywords:translateText(item.keywords)}))
+  :baseHelpItems;
  const normalizedHelpSearch=helpSearchTerm.toLocaleLowerCase();
  const visibleHelpItems=normalizedHelpSearch
   ?helpItems.filter(item=>`${item.title} ${item.body} ${item.keywords}`.toLocaleLowerCase().includes(normalizedHelpSearch))
@@ -184,14 +179,14 @@ export default function SettingsDetailScreen({section,logRetentionDays,versionNa
      <View style={s.searchField}>
       <Ionicons name="search-outline" size={20} color={C.text2}/>
       <TextInput accessibilityLabel="搜索使用说明" value={helpSearchInput} onChangeText={onHelpSearchInputChange} onSubmitEditing={submitHelpSearch} returnKeyType="search" placeholder="搜索功能或问题" placeholderTextColor={C.text2} style={s.searchInput}/>
-      {helpSearchInput?<Pressable accessibilityRole="button" accessibilityLabel="清除搜索" onPress={clearHelpSearch} hitSlop={8}><Ionicons name="close-circle" size={19} color={C.text2}/></Pressable>:null}
+      {helpSearchInput?<Pressable accessibilityRole="button" accessibilityLabel={translateText('清除搜索')} onPress={clearHelpSearch} hitSlop={8}><Ionicons name="close-circle" size={19} color={C.text2}/></Pressable>:null}
      </View>
-     <Pressable accessibilityRole="button" accessibilityLabel="搜索" onPress={submitHelpSearch} style={({pressed})=>[s.searchButton,pressed&&s.searchButtonPressed]}>
+     <Pressable accessibilityRole="button" accessibilityLabel={translateText('搜索')} onPress={submitHelpSearch} style={({pressed})=>[s.searchButton,pressed&&s.searchButtonPressed]}>
       <Ionicons name="search" size={17} color="#FFFFFF"/><Text style={s.searchButtonText}>搜索</Text>
      </Pressable>
     </View>
     <Card compact style={s.group}>
-     {visibleHelpItems.length?visibleHelpItems.map((item,index)=><Pressable key={item.title} accessibilityRole={onHelpNavigate?'button':undefined} accessibilityLabel={onHelpNavigate?`${item.title}，前往相关页面`:undefined} disabled={!onHelpNavigate} onPress={()=>openHelpItem(item)} style={[s.helpItem,index===visibleHelpItems.length-1&&s.lastRow]}>
+     {visibleHelpItems.length?visibleHelpItems.map((item,index)=><Pressable key={item.title} accessibilityRole={onHelpNavigate?'button':undefined} accessibilityLabel={onHelpNavigate?translateText(`${item.title}，前往相关页面`):undefined} disabled={!onHelpNavigate} onPress={()=>openHelpItem(item)} style={[s.helpItem,index===visibleHelpItems.length-1&&s.lastRow]}>
       <View style={s.helpHeader}><Text style={s.helpTitle}>{item.title}</Text>{onHelpNavigate?<Chevron compact/>:null}</View>
       <Text style={s.helpBody}>{item.body}</Text>
      </Pressable>):<Text style={s.helpEmpty}>没有找到相关内容</Text>}
@@ -208,7 +203,7 @@ export default function SettingsDetailScreen({section,logRetentionDays,versionNa
      <View style={s.authorRow}>
       <Text style={s.authorLabel}>作者</Text>
       <Text style={s.authorName}>Ronnie Jiao</Text>
-      <Pressable accessibilityRole="link" accessibilityLabel="GitHub 仓库" onPress={openAuthorRepository} style={({pressed})=>[s.githubLink,pressed&&s.githubLinkPressed]}>
+      <Pressable accessibilityRole="link" accessibilityLabel={translateText('GitHub 仓库')} onPress={openAuthorRepository} style={({pressed})=>[s.githubLink,pressed&&s.githubLinkPressed]}>
        <Ionicons name="logo-github" size={24} color={C.navy}/>
       </Pressable>
      </View>

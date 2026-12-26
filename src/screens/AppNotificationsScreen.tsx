@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppAlert } from '../components/AppDialog';
 import { AppIcon, Background, Card, Toggle, TopBar } from '../components/UI';
 import { AppItem } from '../data';
 import { ClearScreenNative, type CleanupAccess } from '../native/ClearScreenNative';
+import { t, translateText } from '../i18nCore';
 import { C, COMPACT_UI } from '../theme';
 
 const ROW_HEIGHT = 56;
@@ -151,9 +153,9 @@ export default function AppNotificationsScreen({
       // system read-back instead of reporting a false failure in that case.
       if (actualState === desired) return;
       const currentState = actualState === null
-        ? '净屏没能确认系统当前状态。'
-        : `${app.name}的通知仍处于${actualState ? '开启' : '关闭'}状态。`;
-      showAlert('通知修改没有完成', `${currentState}${explainError(error)}可以前往系统通知设置手动调整。`, [
+        ? t('净屏没能确认系统当前状态。')
+        : t('{name}的通知仍处于{state}状态。', { name: app.name, state: t(actualState ? '开启' : '关闭') });
+      showAlert('通知修改没有完成', t('{prefix}{error}可以前往系统通知设置手动调整。', { prefix: currentState, error: explainError(error) }), [
         { text: '取消', style: 'cancel' },
         { text: '去设置', onPress: () => openNotificationSettings(app) },
       ], { tone: 'warning' });
@@ -178,7 +180,7 @@ export default function AppNotificationsScreen({
     if (loadFailed) return message('读取没完成，开关状态暂时未知。', '重试', retry);
     if (loading) return <View style={s.notice}><Text style={s.noticeText}>正在读取应用通知状态…</Text></View>;
     const unknownCount = entries.reduce((count, app) => count + (states[app.packageName] == null ? 1 : 0), 0);
-    if (unknownCount > 0) return message(`${unknownCount} 个应用的通知状态未知，重新读取后才能修改。`, '重试', retry);
+    if (unknownCount > 0) return message(t('{count} 个应用的通知状态未知，重新读取后才能修改。', { count: unknownCount }), '重试', retry);
     return null;
   };
 
@@ -200,7 +202,7 @@ export default function AppNotificationsScreen({
               autoCorrect={false}
             />
             {query ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="清除搜索" onPress={() => setQuery('')} hitSlop={12}>
+              <Pressable accessibilityRole="button" accessibilityLabel={translateText('清除搜索')} onPress={() => setQuery('')} hitSlop={12}>
                 <Ionicons name="close-circle" size={18} color={C.text2} />
               </Pressable>
             ) : null}
@@ -231,7 +233,7 @@ export default function AppNotificationsScreen({
                 return <View style={s.row}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`打开${item.name}的系统通知设置`}
+                    accessibilityLabel={t('打开{name}的系统通知设置', { name: item.name })}
                     disabled={!!busyPkg}
                     onPress={() => openNotificationSettings(item)}
                     style={s.appIdentity}
@@ -258,12 +260,12 @@ export default function AppNotificationsScreen({
 /** Turn native failures into one sentence a user can act on. */
 function explainError(error: unknown): string {
   const raw = (error instanceof Error ? error.message : String(error ?? '')).trim();
-  if (/隐私|同意/.test(raw)) return '本机权限没有生效，请重试；仍然不行就去「服务与权限」重新检查。';
-  if (/没有响应|超时|timeout|timed out/i.test(raw)) return '手机系统命令没有响应，连接可能已经断了。去「系统设置权限」重连后再试。';
-  if (/Shizuku|授权通道|未连接|没有连接|请先启动|请先授予/i.test(raw)) return '还没连上这台手机。去「系统设置权限」连上后再试。';
-  if (/系统返回的通知状态与操作不一致|系统拒绝了这次修改|系统没有确认这次修改/.test(raw)) return '手机系统没有接受这次切换。';
-  if (!raw) return '系统没有给出原因，请重试；仍然不行就重新连接这台手机。';
-  return raw;
+  if (/隐私|同意/.test(raw)) return t('本机权限没有生效，请重试；仍然不行就去「服务与权限」重新检查。');
+  if (/没有响应|超时|timeout|timed out/i.test(raw)) return t('手机系统命令没有响应，连接可能已经断了。去「系统设置权限」重连后再试。');
+  if (/Shizuku|授权通道|未连接|没有连接|请先启动|请先授予/i.test(raw)) return t('还没连上这台手机。去「系统设置权限」连上后再试。');
+  if (/系统返回的通知状态与操作不一致|系统拒绝了这次修改|系统没有确认这次修改/.test(raw)) return t('手机系统没有接受这次切换。');
+  if (!raw) return t('系统没有给出原因，请重试；仍然不行就重新连接这台手机。');
+  return translateText(raw);
 }
 
 const s = StyleSheet.create({

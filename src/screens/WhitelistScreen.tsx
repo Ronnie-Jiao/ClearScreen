@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { AppItem } from '../data';
 import { AppIcon, Background, Card, Toggle, TopBar } from '../components/UI';
 import { C, COMPACT_UI } from '../theme';

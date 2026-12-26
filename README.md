@@ -20,6 +20,7 @@
 - **应用管理：** 自行选择允许净屏处理的应用，也可随时关闭单个应用或全部自动处理。
 - **通知与系统推荐管理：** 查看和管理应用通知、营销通知渠道及受支持的系统推荐设置。点击应用图标或名称可打开对应的系统通知设置；若手机系统不接受直接修改，也可在那里调整。可用项目会因手机品牌和系统版本而异。
 - **处理记录：** 查看广告处理结果，并管理已学习的关闭规则。
+- **中英文界面：** 设置页可在「中文 / English」之间切换；安装后默认中文。切换会同步应用页面、弹窗、原生学习浮层与通知文案，并记住选择。Android 资源另提供英文版本，系统安装/卸载与应用信息页会随系统语言显示对应语言。
 
 ### 平台支持
 
@@ -50,6 +51,7 @@ ClearScreen helps reduce ad interruptions in supported apps and brings app notif
 - **Choose apps:** Control which apps ClearScreen can handle, individually or all at once.
 - **Manage notifications and recommendations:** Review app notifications, marketing notification channels, and supported system recommendation settings. Tap an app icon or name to open its system notification settings; use that page if the device does not accept a direct change. Availability varies by device and Android version.
 - **Review activity:** See processing results and manage learned close rules.
+- **Chinese / English UI:** Switch between 中文 and English in Settings; new installs default to Chinese. The choice applies to app screens, dialogs, native learning overlays, and notifications, and is remembered. Android resources also include English strings, so system install/uninstall and app info screens follow the system language.
 
 ### Platforms
 

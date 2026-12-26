@@ -409,6 +409,18 @@ class ClearScreenNativeModule(
   }
 
   @ReactMethod
+  fun getAppLanguage(promise: Promise) = runAsync(promise) {
+    store.getAppLanguage()
+  }
+
+  @ReactMethod
+  fun setAppLanguage(language: String, promise: Promise) = runAsync(promise) {
+    store.setAppLanguage(language)
+    ClearScreenRuntimeService.sync(reactContext)
+    true
+  }
+
+  @ReactMethod
   fun clearLogs(promise: Promise) = runSnapshotMutation(promise) {
     requirePrivacyConsent()
     store.clearEvents()
@@ -460,7 +472,7 @@ class ClearScreenNativeModule(
       // The system page is already in front when this returns, so the guidance is shown as a
       // short notice on top of that page instead of waiting for the user to come back.
       if (landed.level != ClearScreenRecommendRoutes.LEVEL_APP_DETAILS) {
-        landed.hint?.let { Toast.makeText(reactContext, it, Toast.LENGTH_LONG).show() }
+        landed.hint?.let { Toast.makeText(reactContext, ClearScreenLocalization.localize(reactContext, it), Toast.LENGTH_LONG).show() }
       }
       promise.resolve(Arguments.createMap().apply {
         putString("level", landed.level)
@@ -491,7 +503,7 @@ class ClearScreenNativeModule(
       if (landed.level == ClearScreenRecommendRoutes.LEVEL_APP_DETAILS) {
         runCatching { ClearScreenUiCleanup.cancel() }
       }
-      landed.hint?.let { Toast.makeText(reactContext, it, Toast.LENGTH_LONG).show() }
+      landed.hint?.let { Toast.makeText(reactContext, ClearScreenLocalization.localize(reactContext, it), Toast.LENGTH_LONG).show() }
       promise.resolve(Arguments.createMap().apply {
         putString("level", landed.level)
         putString("component", landed.component)
@@ -842,6 +854,7 @@ class ClearScreenNativeModule(
       putBoolean("closePopupAds", store.isSettingEnabled(ClearScreenStore.KEY_CLOSE_POPUP_ADS, true))
       putBoolean("closeFeedAds", store.isSettingEnabled(ClearScreenStore.KEY_CLOSE_FEED_ADS, true))
       putInt("logRetentionDays", store.getLogRetentionDays())
+      putString("language", store.getAppLanguage())
     }
     val versionName = runCatching {
       reactContext.packageManager.getPackageInfo(reactContext.packageName, 0).versionName
@@ -930,6 +943,7 @@ class ClearScreenNativeModule(
       putBoolean("closePopupAds", true)
       putBoolean("closeFeedAds", true)
       putInt("logRetentionDays", ClearScreenStore.DEFAULT_LOG_RETENTION_DAYS)
+      putString("language", ClearScreenStore.readAppLanguage(reactContext))
     })
     putMap("installSource", Arguments.createMap().apply {
       putNull("installingPackageName")

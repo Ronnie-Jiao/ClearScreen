@@ -24,6 +24,7 @@ import RecordDetailScreen from './src/screens/RecordDetailScreen';
 import IOSSafariScreen from './src/screens/IOSSafariScreen';
 import { AppItem, LogItem, LearnedCloseRecord } from './src/data';
 import { BackendSnapshot, ClearScreenNative, pickAccessibilityPermissions, type BackendPermissions, type AdLearningState } from './src/native/ClearScreenNative';
+import { initializeLanguage, useLanguage } from './src/i18n';
 
 type Page='home'|'apps'|'appManagement'|'appDetail'|'records'|'recordDetail'|'learnedRecords'|'screenshotAdRule'|'settings'|'servicePermissions'|'systemRecommend'|'appNotifications'|'marketingChannels'|'whitelist'|SettingsSection;
 type MainTab='home'|'apps'|'settings';
@@ -34,9 +35,11 @@ export default function App(){
  return <SafeAreaProvider initialMetrics={initialWindowMetrics}>{fontsLoaded?<AppDialogProvider><AppContent/></AppDialogProvider>:null}</SafeAreaProvider>;
 }
 function AppContent(){
+ useLanguage();
  const showAlert=useAppAlert();
  const screenInsets=useSafeAreaInsets();
  const sharedInsets=useMemo(()=>({top:screenInsets.top,bottom:screenInsets.bottom}),[screenInsets.top,screenInsets.bottom]);
+ useEffect(()=>{void initializeLanguage()},[]);
  const [page,setPage]=useState<Page>('home');
  const [history,setHistory]=useState<Page[]>([]);
  const [apps,setApps]=useState<AppItem[]>([]);

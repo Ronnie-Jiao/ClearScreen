@@ -1,8 +1,10 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import { Image, ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './AppText';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { C } from '../theme';
+import { translateText } from '../i18nCore';
 import { DIALOG_TONE_ERROR, DIALOG_TONE_INFO, DIALOG_TONE_SUCCESS, DIALOG_TONE_WARNING } from '../assets';
 
 type DialogTone = 'info' | 'success' | 'warning' | 'error';
@@ -54,7 +56,7 @@ export function AppDialog({ visible, title, message, children, buttons, tone = '
 
   return <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={dismiss}>
     <View style={s.root}>
-      <Pressable accessible={cancelable} accessibilityRole="button" accessibilityLabel="关闭提示" onPress={dismiss} style={s.backdrop}/>
+      <Pressable accessible={cancelable} accessibilityRole="button" accessibilityLabel={translateText('关闭提示')} onPress={dismiss} style={s.backdrop}/>
       <View accessibilityViewIsModal onAccessibilityEscape={dismiss} style={[s.card, { maxHeight: height - 64 }]}>
         <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false} bounces={false}>
           <View style={s.heading}>

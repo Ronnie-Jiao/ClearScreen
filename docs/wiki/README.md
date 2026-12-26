@@ -528,7 +528,7 @@ cd android
 - 原生层：`ClearScreenLocalization.kt` 读取保存的语言并本地化直接展示给用户的文案。学习浮层与原生 Toast 按语言显示；`ClearScreenRuntimeService.kt` 使用对应语言的应用上下文创建通知渠道和前台通知；`ClearScreenNativeModule.kt` 新增 `getAppLanguage` / `setAppLanguage`，并在快照 `settings.language` 返回当前语言。原生命令返回给 JS 的错误消息继续保持中文，由前端词典在显示层翻译；广告识别词表、规则和日志存储格式不翻译不改变。
 - Android 资源：`res/values/strings.xml` 保持中文默认（应用名「净屏」等）；新增 `res/values-en/strings.xml`，系统语言为英文时应用名显示 `ClearScreen`，后台通知渠道和通知及无障碍服务说明显示英文。
 - 系统限制：系统安装/卸载页面、应用信息页和应用桌面名称由 Android 资源按系统语言决定，不随应用内语言开关实时变化；应用内切换只影响应用界面和上述原生通知/浮层。若需要系统级按应用语言切换，需后续接入 Android 13 的 per-app language 能力。
-- 校验与状态：本次仅修改源码与文档并执行静态检查（`npx tsc --noEmit` 与翻译词典覆盖审计）；按当前约定未自动构建 APK、未装机、未提交或推送 Git。
+- 校验与状态：本次修改源码与文档并执行静态检查（`npx tsc --noEmit` 与翻译词典覆盖审计），未自动构建或装机；2026-12-26 已随全部工作区源码修改一起提交并推送到 `main`。
 
 ## 11. 2026-12-26 开屏首条广告跳过失败修复
 
@@ -540,4 +540,4 @@ cd android
   - 原生启动控件放宽父容器内的非敏感文案限制，只拦截业务/敏感/阻塞标签，避免紧凑跳过控件因容器里带「广告」等文字被误拒。
   - 启动 OCR 控件在没有检测到封闭按钮底板时，允许使用已确认启动来源内的紧凑文字边界；通用开屏 OCR 兜底不再额外要求 `hasConfirmedAdSource`，改由同窗语义开屏证据复核，并在执行前再次核对当前窗口与证据。
   - 启动发现窗口从 8 秒延长到 12 秒，同次开屏继续观察上限从 12 秒延长到 16 秒，覆盖冷启动与延迟展示的首条开屏广告；倒计时辅助判断同样使用 12 秒窗口。
-- 校验与状态：已完成源码修改与 Wiki 更新；2026-12-26 按用户明确要求构建 Release `1.0.5` / versionCode `143`，产物 `android/app/build/outputs/apk/净屏.apk`（124,882,069 字节，SHA-256 `D4553C4D63B7EB1E615D34B414E596BE3EB13FFF64328735101CB20663895AD5`，正式签名证书 SHA-256 未变）。本次仅构建交付 APK，未发布官网/GitHub、未装机、未提交或推送 Git；开屏修复仍需真机验证。
+- 校验与状态：已完成源码修改与 Wiki 更新；2026-12-26 按用户明确要求构建 Release `1.0.5` / versionCode `143`，产物 `android/app/build/outputs/apk/净屏.apk`（124,882,069 字节，SHA-256 `D4553C4D63B7EB1E615D34B414E596BE3EB13FFF64328735101CB20663895AD5`，正式签名证书 SHA-256 未变）。本次仅构建交付 APK，未发布官网/GitHub Release、未装机；源码与 Wiki 已提交并推送到 `main`，开屏修复仍需真机验证。
